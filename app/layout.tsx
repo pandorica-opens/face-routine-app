@@ -15,7 +15,17 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Glowify",
-  description: "Track your skin health journey",
+  description: "Track your skincare routine and skin progress",
+  manifest: "/manifest.json",
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Glowify",
+  },
+  themeColor: "#C16B47",
+  icons: {
+    apple: "/icons/icon-192.png",
+  },
 };
 
 export default function RootLayout({
@@ -28,10 +38,7 @@ export default function RootLayout({
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} font-sans`}
     >
-      <head>
-        <link rel="manifest" href="/manifest.json" />
-      </head>
-      <body>
+<body>
           {children}
           <Toaster />
         </body>
