@@ -576,23 +576,23 @@ await cacheRoutineOffline(routineId, userId, { routine: routineData, steps, cach
 
 ---
 
-## Open Questions
+## Open Questions (RESOLVED)
 
 1. **Where does the quiz route live — `/quiz` or `/onboarding/quiz`?**
    - What we know: Phase 1 onboarding is at `/onboarding/wellness-disclaimer` and `/onboarding/ai-consent`. The quiz is part of onboarding flow.
    - What's unclear: Should quiz be at `/quiz` (separate route) or `/onboarding/quiz` (consistent with existing onboarding pattern)? The roadmap plans say "02-02: Quiz UI" without specifying route.
    - Recommendation: Use `/quiz` as a clean standalone route (signaling it's a one-time action, not part of a wizard flow that includes auth). Add to middleware matcher.
-
+   - RESOLVED: `/quiz` — Plan 02-02 creates `app/quiz/page.tsx` as a standalone auth-guarded route.
 2. **How many skin conditions can be multi-selected?**
    - What we know: QUIZ-03 says "acne, rosacea, eczema, combination, other" (5 options). `conditionTags text[]` supports any number.
    - What's unclear: Should the engine handle 3+ concurrent conditions gracefully? Does the recommendation engine need deduplication logic for overlapping condition steps?
    - Recommendation: Allow any combination; deduplicate routine steps by `productCategory + timeOfDay` in the engine to prevent two cleansers in AM.
-
+   - RESOLVED: Any number of conditions can be selected; the recommendation engine deduplicates by `productCategory + timeOfDay` (Plan 02-03 test case 10).
 3. **What does the midpoint preview at step 4/8 show?**
    - What we know: QUIZ-08 says "preview of the routine format to motivate completion." The roadmap says "teaser component shown at step 4/8 previewing the routine card format."
    - What's unclear: Is this a mock/static preview or a partially-generated preview based on answers so far?
    - Recommendation: Static mock preview showing a sample routine card layout (skeleton with placeholder product names). Generating a real partial routine adds complexity and requires the engine to work with incomplete data.
-
+   - RESOLVED: Static mock preview — Plan 02-03 Task 2 creates `QuizMidpointPreview` with hardcoded sample AM/PM routine cards.
 ---
 
 ## Environment Availability
