@@ -1,9 +1,8 @@
 'use client';
 
 import { useEffect } from 'react';
-import { InstallPrompt } from '@/components/pwa/install-prompt';
 
-export function AppShellClient({ children }: { children: React.ReactNode }) {
+export function AppShellClient() {
   useEffect(() => {
     // Request persistent storage once after login (D-15)
     if ('storage' in navigator && 'persist' in navigator.storage) {
@@ -11,10 +10,5 @@ export function AppShellClient({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
-  return (
-    <>
-      {children}
-      <InstallPrompt />
-    </>
-  );
+  return null;
 }
