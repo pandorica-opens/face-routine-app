@@ -69,7 +69,7 @@ Plans:
 - [x] 01-07: PostHog integration — initialize in cookieless mode; confirm no cookie banner required; wire up posthog.capture() infrastructure; ANA-01 quiz event stubs for Phase 2
 - [x] 01-08: Offline routine cache — service worker Network-First strategy for routine API route with IndexedDB fallback; verify routine renders offline (REC-10); confirm recommendation copy linting rule: no "treats/cures/diagnoses/clinically proven" (REC-11)
 - [x] 01-09: UAT gap closure — middleware auth redirect (session cookie check), delete stale app/page.tsx scaffold, add .claude to clinical lint skip patterns (AUTH-09, REC-11)
-- [ ] 01-10: Apple OAuth gap closure — add Apple socialProvider to Better Auth, Apple sign-in buttons on sign-up and sign-in pages, Apple OAuth env vars in .env.example (AUTH-03)
+- [x] 01-10: Apple OAuth gap closure — add Apple socialProvider to Better Auth, Apple sign-in buttons on sign-up and sign-in pages, Apple OAuth env vars in .env.example (AUTH-03)
 **UI hint**: yes
 
 ---
