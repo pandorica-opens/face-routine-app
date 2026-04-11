@@ -51,6 +51,11 @@ export default function SignInPage() {
     await signIn.social({ provider: 'google', callbackURL: '/' });
   }
 
+  async function handleAppleSignIn() {
+    analytics.signInCompleted('apple');
+    await signIn.social({ provider: 'apple', callbackURL: '/' });
+  }
+
   return (
     <div className="min-h-screen flex items-start justify-center px-4 pt-16">
       <div className="w-full max-w-[390px] mx-auto">
@@ -71,6 +76,18 @@ export default function SignInPage() {
               <path d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.961L3.964 7.293C4.672 5.163 6.656 3.58 9 3.58z" fill="#EA4335"/>
             </svg>
             Continue with Google
+          </button>
+
+          {/* Apple OAuth */}
+          <button
+            type="button"
+            onClick={handleAppleSignIn}
+            className="w-full h-[44px] flex items-center justify-center gap-2 rounded-md border border-input bg-background px-4 text-sm font-medium hover:bg-accent transition-colors"
+          >
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true">
+              <path d="M13.784 9.24c-.023-2.163 1.766-3.2 1.846-3.25-1.006-1.47-2.57-1.672-3.126-1.695-1.33-.135-2.598.784-3.274.784-.675 0-1.718-.764-2.824-.744-1.453.021-2.793.845-3.54 2.147-1.51 2.62-.387 6.502 1.084 8.63.719 1.04 1.576 2.207 2.702 2.165 1.084-.044 1.493-.7 2.803-.7 1.31 0 1.678.7 2.824.678 1.167-.02 1.906-1.06 2.62-2.103.826-1.206 1.166-2.374 1.186-2.435-.026-.012-2.276-.874-2.3-3.467zM11.635 2.652c.597-.724.999-1.73.89-2.733-.86.035-1.902.573-2.519 1.296-.553.64-1.038 1.66-.907 2.64.96.075 1.94-.488 2.536-1.203z"/>
+            </svg>
+            Continue with Apple
           </button>
 
           {/* Divider */}
