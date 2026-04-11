@@ -57,17 +57,18 @@ These decisions are locked for v1.0. They inform every phase's implementation co
   5. The app loads and displays cached content (routine, last log) when the device is offline
   6. Every screen that will display a recommendation or correlation result has a wellness disclaimer visible in the UI (not buried in settings)
   7. PostHog is initialized in cookieless mode — no cookie consent banner appears for EU users
-**Plans**: 8 plans
+**Plans**: 9 plans
 
 Plans:
-- [ ] 01-01: Next.js 16.2 project scaffolding — create-next-app with TypeScript, Tailwind v4, App Router; configure Turbopack; set up Neon + Drizzle; define full DB schema (User, Profile, Routine, RoutineStep, SymptomLog, TriggerLog, PhotoEntry, AffiliateEvent, ConsentRecord)
-- [ ] 01-02: Better Auth setup — email/password, Google OAuth, Apple OAuth, password reset; Drizzle adapter; session persistence configuration; account detail endpoint (AUTH-01–06)
-- [ ] 01-03: GDPR consent architecture — ConsentRecord table (consent_type, granted_at, withdrawn_at); wellness disclaimer component (reusable, renders on every recommendation/correlation screen); AI consent screen (separate from signup); PRIV-01, PRIV-02, PRIV-05, PRIV-06, PRIV-07
-- [ ] 01-04: PWA shell — Serwist configuration; web app manifest (standalone, icons 192/512 maskable); app shell precaching; install prompt handling; verify installable on iOS Safari and Android Chrome
-- [ ] 01-05: Offline data layer — Dexie.js IndexedDB schema (mirrors server schema: logs, routine, quiz answers, pending_sync outbox); persistent storage request; sync queue flush pattern (online/offline event listeners + visibilitychange)
-- [ ] 01-06: UI shell — navigation layout, bottom tab bar (mobile-first), loading states, error boundaries, wellness disclaimer component wired to all recommendation surfaces; shadcn/ui init
-- [ ] 01-07: PostHog integration — initialize in cookieless mode; confirm no cookie banner required; wire up posthog.capture() infrastructure; ANA-01 quiz event stubs for Phase 2
-- [ ] 01-08: Offline routine cache — service worker Network-First strategy for routine API route with IndexedDB fallback; verify routine renders offline (REC-10); confirm recommendation copy linting rule: no "treats/cures/diagnoses/clinically proven" (REC-11)
+- [x] 01-01: Next.js 16.2 project scaffolding — create-next-app with TypeScript, Tailwind v4, App Router; configure Turbopack; set up Neon + Drizzle; define full DB schema (User, Profile, Routine, RoutineStep, SymptomLog, TriggerLog, PhotoEntry, AffiliateEvent, ConsentRecord)
+- [x] 01-02: Better Auth setup — email/password, Google OAuth, Apple OAuth, password reset; Drizzle adapter; session persistence configuration; account detail endpoint (AUTH-01–06)
+- [x] 01-03: GDPR consent architecture — ConsentRecord table (consent_type, granted_at, withdrawn_at); wellness disclaimer component (reusable, renders on every recommendation/correlation screen); AI consent screen (separate from signup); PRIV-01, PRIV-02, PRIV-05, PRIV-06, PRIV-07
+- [x] 01-04: PWA shell — Serwist configuration; web app manifest (standalone, icons 192/512 maskable); app shell precaching; install prompt handling; verify installable on iOS Safari and Android Chrome
+- [x] 01-05: Offline data layer — Dexie.js IndexedDB schema (mirrors server schema: logs, routine, quiz answers, pending_sync outbox); persistent storage request; sync queue flush pattern (online/offline event listeners + visibilitychange)
+- [x] 01-06: UI shell — navigation layout, bottom tab bar (mobile-first), loading states, error boundaries, wellness disclaimer component wired to all recommendation surfaces; shadcn/ui init
+- [x] 01-07: PostHog integration — initialize in cookieless mode; confirm no cookie banner required; wire up posthog.capture() infrastructure; ANA-01 quiz event stubs for Phase 2
+- [x] 01-08: Offline routine cache — service worker Network-First strategy for routine API route with IndexedDB fallback; verify routine renders offline (REC-10); confirm recommendation copy linting rule: no "treats/cures/diagnoses/clinically proven" (REC-11)
+- [ ] 01-09: UAT gap closure — middleware auth redirect (session cookie check), delete stale app/page.tsx scaffold, add .claude to clinical lint skip patterns (AUTH-09, REC-11)
 **UI hint**: yes
 
 ---
@@ -133,7 +134,7 @@ Plans:
   4. User can set a logging reminder cadence (daily, every 2 days, weekly) and receives at most one push notification per chosen window; notification copy reads "Quick check — how's your skin today?" — not a guilt prompt
   5. User can view, edit, or delete any individual past log entry
   6. Push notification opt-out rate is tracked as a health metric; the system monitors for exceeding 20% opt-out in month 1
-**Plans**: 8 plans
+**Plans**: 9 plans
 
 Plans:
 - [ ] 04-01: SymptomLog + TriggerLog Drizzle schema and indexes — (user_id, logged_at) composite index for range scans; client UUID generation (crypto.randomUUID()); pending_sync outbox table in IndexedDB
@@ -209,7 +210,7 @@ Plans:
   6. Photos captured offline are stored in OPFS locally and upload automatically when connectivity returns; the app warns the user when local storage exceeds 80% of quota
   7. User can link a photo to the same-day symptom log entry; all other features (logging, graphs, correlation) work without any photos uploaded
   8. User can withdraw AI personalization consent at any time from account settings without deleting their account
-**Plans**: 8 plans
+**Plans**: 9 plans
 
 Plans:
 - [ ] 07-01: Camera capture flow — getUserMedia({ video: { facingMode: 'user' } }); canvas.drawImage → Blob → ArrayBuffer; fallback to `<input type="file" accept="image/*" capture="user">` for iOS Safari (PHOTO-01, PHOTO-02)
@@ -237,7 +238,7 @@ Plans:
   6. User can turn AI personalization off at any time; toggling off stops future batch jobs for that user but does not delete their log data
   7. Photos are never sent to the LLM API — AI input is numeric log data and correlation results only
   8. Aggregate anonymized insights (if ever surfaced) require a separate, distinct consent from the per-user AI personalization consent
-**Plans**: 8 plans
+**Plans**: 9 plans
 
 Plans:
 - [ ] 08-01: AI consent screen — standalone opt-in UI (separate from account creation); accurate description of what AI does; 4-week data gate enforced both client and server; ConsentRecord write on opt-in (AI-01, PRIV-02)
