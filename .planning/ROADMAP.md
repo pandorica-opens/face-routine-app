@@ -57,7 +57,7 @@ These decisions are locked for v1.0. They inform every phase's implementation co
   5. The app loads and displays cached content (routine, last log) when the device is offline
   6. Every screen that will display a recommendation or correlation result has a wellness disclaimer visible in the UI (not buried in settings)
   7. PostHog is initialized in cookieless mode — no cookie consent banner appears for EU users
-**Plans**: 9 plans
+**Plans**: 10 plans
 
 Plans:
 - [x] 01-01: Next.js 16.2 project scaffolding — create-next-app with TypeScript, Tailwind v4, App Router; configure Turbopack; set up Neon + Drizzle; define full DB schema (User, Profile, Routine, RoutineStep, SymptomLog, TriggerLog, PhotoEntry, AffiliateEvent, ConsentRecord)
@@ -68,7 +68,8 @@ Plans:
 - [x] 01-06: UI shell — navigation layout, bottom tab bar (mobile-first), loading states, error boundaries, wellness disclaimer component wired to all recommendation surfaces; shadcn/ui init
 - [x] 01-07: PostHog integration — initialize in cookieless mode; confirm no cookie banner required; wire up posthog.capture() infrastructure; ANA-01 quiz event stubs for Phase 2
 - [x] 01-08: Offline routine cache — service worker Network-First strategy for routine API route with IndexedDB fallback; verify routine renders offline (REC-10); confirm recommendation copy linting rule: no "treats/cures/diagnoses/clinically proven" (REC-11)
-- [ ] 01-09: UAT gap closure — middleware auth redirect (session cookie check), delete stale app/page.tsx scaffold, add .claude to clinical lint skip patterns (AUTH-09, REC-11)
+- [x] 01-09: UAT gap closure — middleware auth redirect (session cookie check), delete stale app/page.tsx scaffold, add .claude to clinical lint skip patterns (AUTH-09, REC-11)
+- [ ] 01-10: Apple OAuth gap closure — add Apple socialProvider to Better Auth, Apple sign-in buttons on sign-up and sign-in pages, Apple OAuth env vars in .env.example (AUTH-03)
 **UI hint**: yes
 
 ---
