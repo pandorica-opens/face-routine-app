@@ -5,13 +5,22 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
   // Public paths — no auth required
-  const publicPaths = ['/auth/sign-in', '/auth/sign-up', '/auth/reset-password'];
+  const publicPaths = ['/auth/sign-in', '/auth/sign-up', '/auth/reset-password', '/onboarding', '/dev'];
   if (publicPaths.some((p) => pathname.startsWith(p))) {
     return NextResponse.next();
   }
 
-  // All other paths require session — redirect to sign-in if no session
-  // Better Auth session validation happens in the route handler
+  // Check for Better Auth session cookie (plain or __Secure- prefixed for HTTPS)
+  const sessionCookie =
+    request.cookies.get('better-auth.session_token') ||
+    request.cookies.get('__Secure-better-auth.session_token');
+
+  if (!sessionCookie) {
+    const signInUrl = new URL('/auth/sign-in', request.url);
+    signInUrl.searchParams.set('callbackURL', pathname);
+    return NextResponse.redirect(signInUrl);
+  }
+
   return NextResponse.next();
 }
 

@@ -29,6 +29,7 @@ const SKIP_PATTERNS = [
   'drizzle',
   'public',
   '.git',
+  '.claude',
 ];
 
 // Files that intentionally contain these words (disclaimers, lint script itself)
