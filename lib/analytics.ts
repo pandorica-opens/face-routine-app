@@ -16,10 +16,10 @@ function capture(event: string, properties?: Record<string, unknown>): void {
 
 export const analytics = {
   // ── Auth events (Phase 1) ──────────────────────────────────────────
-  signUpCompleted: (method: 'email' | 'google') =>
+  signUpCompleted: (method: 'email' | 'google' | 'apple') =>
     capture('sign_up_completed', { method }),
 
-  signInCompleted: (method: 'email' | 'google') =>
+  signInCompleted: (method: 'email' | 'google' | 'apple') =>
     capture('sign_in_completed', { method }),
 
   // ── GDPR consent events (Phase 1) ─────────────────────────────────

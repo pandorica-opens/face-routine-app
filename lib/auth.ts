@@ -2,9 +2,9 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { db } from '@/lib/db';
 
-export const auth = betterAuth({
+const authOptions = {
   database: drizzleAdapter(db, {
-    provider: 'pg',
+    provider: 'pg' as const,
   }),
   emailAndPassword: {
     enabled: true,
@@ -15,7 +15,12 @@ export const auth = betterAuth({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
     },
-    // Apple OAuth intentionally omitted — D-01: deferred post-MVP
+    ...(process.env.APPLE_CLIENT_ID && {
+      apple: {
+        clientId: process.env.APPLE_CLIENT_ID!,
+        clientSecret: process.env.APPLE_CLIENT_SECRET!,
+      },
+    }),
   },
   session: {
     expiresIn: 60 * 60 * 24 * 30,    // 30 days (D-03: persists across device restarts)
@@ -24,5 +29,22 @@ export const auth = betterAuth({
       enabled: true,
       maxAge: 60 * 5,                 // 5 min client-side cache
     },
+  },
+} satisfies Parameters<typeof betterAuth>[0];
+
+type AuthInstance = ReturnType<typeof betterAuth<typeof authOptions>>;
+
+let _auth: AuthInstance | undefined;
+
+function getAuth(): AuthInstance {
+  if (!_auth) {
+    _auth = betterAuth(authOptions);
+  }
+  return _auth;
+}
+
+export const auth = new Proxy({} as AuthInstance, {
+  get(_target, prop) {
+    return Reflect.get(getAuth(), prop);
   },
 });
