@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { acknowledgeWellnessDisclaimer } from '@/lib/actions/consent';
+import { analytics } from '@/lib/analytics';
 
 export function WellnessDisclaimerForm() {
   const router = useRouter();
@@ -14,6 +15,7 @@ export function WellnessDisclaimerForm() {
     setIsPending(true);
     try {
       await acknowledgeWellnessDisclaimer();
+      analytics.wellnessDisclaimerAcknowledged();
       router.push('/onboarding/ai-consent');
     } catch {
       toast.error('Something went wrong. Please try again.');

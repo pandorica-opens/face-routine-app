@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { grantAIConsent } from '@/lib/actions/consent';
+import { analytics } from '@/lib/analytics';
 
 export function AIConsentForm() {
   const router = useRouter();
@@ -14,6 +15,7 @@ export function AIConsentForm() {
     setIsPending(true);
     try {
       await grantAIConsent();
+      analytics.aiConsentGranted();
       router.push('/');
     } catch {
       toast.error('Something went wrong. Please try again.');
@@ -22,6 +24,7 @@ export function AIConsentForm() {
   }
 
   function handleSkip() {
+    analytics.aiConsentSkipped();
     router.push('/');
   }
 

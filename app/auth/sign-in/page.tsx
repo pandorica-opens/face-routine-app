@@ -8,6 +8,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Eye, EyeOff } from 'lucide-react';
 import { signIn } from '@/lib/auth-client';
+import { analytics } from '@/lib/analytics';
 
 const signInSchema = z.object({
   email: z.string().email('Invalid email address'),
@@ -40,10 +41,13 @@ export default function SignInPage() {
       setAuthError('Invalid email or password');
       return;
     }
+    analytics.signInCompleted('email');
     router.push('/');
   }
 
   async function handleGoogleSignIn() {
+    // Note: analytics.signInCompleted fired optimistically — Google OAuth redirects immediately
+    analytics.signInCompleted('google');
     await signIn.social({ provider: 'google', callbackURL: '/' });
   }
 

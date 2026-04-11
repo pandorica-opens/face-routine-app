@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { Download, X } from 'lucide-react';
+import { analytics } from '@/lib/analytics';
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -16,6 +17,7 @@ export function InstallPrompt() {
     const handler = (e: Event) => {
       e.preventDefault();
       setInstallEvent(e as BeforeInstallPromptEvent);
+      analytics.pwaInstallPromptShown();
     };
 
     window.addEventListener('beforeinstallprompt', handler);
@@ -28,10 +30,7 @@ export function InstallPrompt() {
     await installEvent.prompt();
     const { outcome } = await installEvent.userChoice;
     if (outcome === 'accepted') {
-      // Analytics stub — PostHog wired in Plan 01-07
-      if (typeof window !== 'undefined' && (window as unknown as Record<string, unknown>).__posthog_capture) {
-        ((window as unknown as Record<string, unknown>).__posthog_capture as (e: string) => void)('pwa_installed');
-      }
+      analytics.pwaInstalled();
     }
     setInstallEvent(null);
   };

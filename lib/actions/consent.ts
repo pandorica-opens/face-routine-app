@@ -31,6 +31,9 @@ export async function acknowledgeWellnessDisclaimer() {
     ipHash,
     userAgentHash,
   });
+  // Note: Server Actions cannot call PostHog client-side code directly.
+  // The client form component calling this action should call
+  // analytics.wellnessDisclaimerAcknowledged() after this action resolves.
 }
 
 export async function grantAIConsent() {
