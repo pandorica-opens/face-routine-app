@@ -1,7 +1,7 @@
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
-import { routine } from '@/lib/schema';
-import { eq, and } from 'drizzle-orm';
+import { routine, routineStep } from '@/lib/schema';
+import { eq, and, asc } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 
@@ -30,9 +30,18 @@ export async function GET(
     .limit(1)
     .then((rows) => rows[0] ?? null);
 
+  let steps: (typeof routineStep.$inferSelect)[] = [];
+  if (userRoutine) {
+    steps = await db
+      .select()
+      .from(routineStep)
+      .where(eq(routineStep.routineId, userRoutine.id))
+      .orderBy(asc(routineStep.order));
+  }
+
   return NextResponse.json({
     routine: userRoutine,
-    steps: [], // Phase 2 adds Drizzle relations to populate steps
+    steps,
     cachedAt: new Date().toISOString(),
   });
 }
