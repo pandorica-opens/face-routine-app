@@ -6,6 +6,16 @@ import { useSession } from '@/lib/auth-client';
 import { useEffect } from 'react';
 import { analytics } from '@/lib/analytics';
 import Link from 'next/link';
+import { RoutineTabs } from '@/components/routine/routine-tabs';
+
+interface RoutineStep {
+  id: string;
+  order: number;
+  timeOfDay: string;
+  productName: string;
+  productCategory: string;
+  instructions: string | null;
+}
 
 export default function HomePage() {
   const { data: session } = useSession();
@@ -49,8 +59,7 @@ export default function HomePage() {
     );
   }
 
-  // Has routine — show routine data (Plan 05 builds the full RoutineTabs component)
-  // For now, display a simple placeholder to confirm data flow works
+  // Has routine — show routine display with AM/PM tabs
   return (
     <div className="flex flex-col items-center min-h-[calc(100svh-128px)] px-4 py-6 w-full">
       {source === 'cache' && (
@@ -61,10 +70,7 @@ export default function HomePage() {
           Showing cached routine — reconnect to update
         </div>
       )}
-      <h1 className="text-xl font-semibold mb-4">Your routine</h1>
-      <p className="text-sm text-muted-foreground mb-6">
-        Routine data loaded. Full display built in next plan.
-      </p>
+      <RoutineTabs steps={data.steps as RoutineStep[]} />
     </div>
   );
 }
