@@ -18,10 +18,21 @@ interface OfflineRoutine {
   fetchedAt: number; // Date.now() — used to determine staleness
 }
 
+/**
+ * Phase 2 offline scope: stores completed quiz answers locally.
+ * Prevents re-prompting the quiz if the network call fails after completion.
+ */
+interface OfflineQuizAnswers {
+  userId: string;
+  answers: unknown;
+  completedAt: number; // Date.now()
+}
+
 // ── Database ──────────────────────────────────────────────────────
 
 class GlowifyDB extends Dexie {
   routines!: EntityTable<OfflineRoutine, 'id'>;
+  quizAnswers!: EntityTable<OfflineQuizAnswers, 'userId'>;
 
   constructor() {
     super('glowify');
@@ -34,6 +45,15 @@ class GlowifyDB extends Dexie {
      */
     this.version(1).stores({
       routines: 'id, userId, fetchedAt',
+    });
+
+    /**
+     * Version 2: Phase 2 — quiz answers offline persistence (QUIZ-09)
+     * Stores completed quiz answers locally so the quiz is never re-prompted.
+     */
+    this.version(2).stores({
+      routines: 'id, userId, fetchedAt',
+      quizAnswers: 'userId, completedAt',
     });
   }
 }
@@ -79,4 +99,29 @@ export async function requestPersistentStorage(): Promise<void> {
   if (typeof navigator === 'undefined') return;
   if (!('storage' in navigator) || !('persist' in navigator.storage)) return;
   await navigator.storage.persist();
+}
+
+/**
+ * Save quiz answers to IndexedDB after the user completes the quiz.
+ * Prevents re-prompting the quiz if the server call fails or user goes offline.
+ */
+export async function saveQuizAnswersOffline(
+  userId: string,
+  answers: unknown
+): Promise<void> {
+  await offlineDb.quizAnswers.put({
+    userId,
+    answers,
+    completedAt: Date.now(),
+  });
+}
+
+/**
+ * Read locally cached quiz answers for a user.
+ * Used to skip the quiz if already completed offline.
+ */
+export async function getQuizAnswersOffline(
+  userId: string
+): Promise<OfflineQuizAnswers | undefined> {
+  return offlineDb.quizAnswers.get(userId);
 }

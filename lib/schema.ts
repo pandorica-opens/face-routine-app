@@ -12,6 +12,7 @@ import {
   jsonb,
   decimal,
   index,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 import { user } from '@/lib/auth-schema';
 
@@ -38,7 +39,10 @@ export const profile = pgTable(
     answers: jsonb('answers'), // full quiz response blob
     ...timestamps,
   },
-  (t) => [index('profile_user_id_idx').on(t.userId)]
+  (t) => [
+    index('profile_user_id_idx').on(t.userId),
+    uniqueIndex('profile_user_id_unique').on(t.userId),
+  ]
 );
 
 // ── Routine ────────────────────────────────────────────────────
