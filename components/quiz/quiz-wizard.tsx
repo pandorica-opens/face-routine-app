@@ -8,6 +8,9 @@ import { QuizStepConditions } from './quiz-step-conditions';
 import { QuizStepSkinType } from './quiz-step-skin-type';
 import { QuizStepLifestyle } from './quiz-step-lifestyle';
 import { QuizStepProducts } from './quiz-step-products';
+import { QuizMidpointPreview } from './quiz-midpoint-preview';
+import { saveQuizAndGenerateRoutine } from '@/lib/actions/quiz';
+import { toast } from 'sonner';
 import type { QuizAnswers } from '@/lib/schemas/quiz';
 
 // 7 visible interactive screens:
@@ -15,7 +18,7 @@ import type { QuizAnswers } from '@/lib/schemas/quiz';
 // 1: Skin conditions (multi-select)
 // 2: Skin type (single-select)
 // 3: Lifestyle (optional inputs)
-// 4: Midpoint preview (placeholder — Plan 03 adds real component)
+// 4: Midpoint preview (QuizMidpointPreview component from Plan 03)
 // 5: Existing products (free-text list)
 // 6: Review & confirm
 // Step 7 = submitting/loading (excluded from progress indicator count)
@@ -24,14 +27,12 @@ const DRAFT_KEY = 'glowify-quiz-draft';
 
 interface QuizWizardProps {
   userId: string;
-  onSubmit?: (answers: QuizAnswers) => Promise<void>;
 }
 
-export function QuizWizard({ userId: _userId, onSubmit }: QuizWizardProps) {
+export function QuizWizard({ userId }: QuizWizardProps) {
   const [step, setStep] = useState(0);
   const [answers, setAnswers] = useState<Partial<QuizAnswers>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Restore draft from sessionStorage on mount
   useEffect(() => {
@@ -74,19 +75,52 @@ export function QuizWizard({ userId: _userId, onSubmit }: QuizWizardProps) {
   }
 
   async function handleSubmit() {
-    if (!onSubmit) return;
     setIsSubmitting(true);
-    setSubmitError(null);
     try {
-      await onSubmit(answers as QuizAnswers);
+      const result = await saveQuizAndGenerateRoutine(answers as QuizAnswers);
+
+      // Handle structured error response from Server Action —
+      // display field-level errors via toast instead of a generic message.
+      if (!result.success) {
+        if (result.fieldErrors) {
+          // Show the first field error in a descriptive toast
+          const firstField = Object.keys(result.fieldErrors)[0];
+          const firstMessage = result.fieldErrors[firstField][0];
+          toast.error(`${firstField}: ${firstMessage}`);
+        } else {
+          toast.error(result.error);
+        }
+        setIsSubmitting(false);
+        return;
+      }
+
+      // Cache quiz answers to IndexedDB (QUIZ-09)
+      const { saveQuizAnswersOffline, cacheRoutineOffline } = await import('@/lib/offline-db');
+      await saveQuizAnswersOffline(userId, answers);
+
+      // Cache routine to IndexedDB for offline reading
+      if (result.routineId) {
+        await cacheRoutineOffline(result.routineId, userId, {
+          routine: { id: result.routineId },
+          steps: result.steps,
+          cachedAt: new Date().toISOString(),
+        });
+      }
+
       analytics.quizCompleted();
+
+      // Clear sessionStorage draft on successful submission
       try {
         sessionStorage.removeItem(DRAFT_KEY);
       } catch {
         // Ignore
       }
-    } catch (err) {
-      setSubmitError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
+
+      // Redirect to home to see the routine
+      window.location.href = '/';
+    } catch (error) {
+      console.error('Quiz submission failed:', error);
+      toast.error('Something went wrong. Please try again.');
       setIsSubmitting(false);
     }
   }
@@ -157,16 +191,10 @@ export function QuizWizard({ userId: _userId, onSubmit }: QuizWizardProps) {
         />
       )}
 
-      {/* Step 4: Midpoint preview — Plan 03 will replace this placeholder */}
+      {/* Step 4: Midpoint preview — QuizMidpointPreview component from Plan 03 */}
       {step === 4 && (
         <div className="space-y-6">
-          <div className="space-y-2">
-            <h2 className="text-xl font-semibold">You&apos;re halfway there!</h2>
-            <p className="text-sm text-muted-foreground">
-              Based on your answers so far, we&apos;re already building a picture of your skin.
-              A few more questions and your personalized routine will be ready.
-            </p>
-          </div>
+          <QuizMidpointPreview />
           <div className="flex gap-3">
             <Button variant="outline" onClick={goBack} className="min-h-[44px]">
               Back
@@ -233,30 +261,18 @@ export function QuizWizard({ userId: _userId, onSubmit }: QuizWizardProps) {
             )}
           </div>
 
-          {submitError && (
-            <p role="alert" className="text-sm text-destructive">
-              {submitError}
-            </p>
-          )}
-
           <div className="flex gap-3">
             <Button variant="outline" onClick={goBack} disabled={isSubmitting} className="min-h-[44px]">
               Back
             </Button>
             <Button
               onClick={handleSubmit}
-              disabled={isSubmitting || !onSubmit}
+              disabled={isSubmitting}
               className="flex-1 min-h-[44px]"
             >
               {isSubmitting ? 'Generating...' : 'Generate my routine'}
             </Button>
           </div>
-
-          {!onSubmit && (
-            <p className="text-xs text-muted-foreground text-center">
-              Submission will be enabled in the next update.
-            </p>
-          )}
         </div>
       )}
 
