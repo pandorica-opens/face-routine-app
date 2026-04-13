@@ -4,11 +4,19 @@ import * as React from 'react';
 import { LogForm } from '@/components/log/log-form';
 import type { SubmitLogData } from '@/lib/schemas/log';
 
-interface LogPageClientProps {
-  conditions: string[];
+interface RoutineStepRow {
+  id: string;
+  productCategory: string;
+  productName: string;
+  status: string;
 }
 
-export function LogPageClient({ conditions }: LogPageClientProps) {
+interface LogPageClientProps {
+  conditions: string[];
+  routineSteps?: RoutineStepRow[];
+}
+
+export function LogPageClient({ conditions, routineSteps = [] }: LogPageClientProps) {
   const [isSubmitting, setIsSubmitting] = React.useState(false);
 
   const handleSubmit = async (data: SubmitLogData) => {
@@ -24,6 +32,7 @@ export function LogPageClient({ conditions }: LogPageClientProps) {
   return (
     <LogForm
       conditions={conditions}
+      routineSteps={routineSteps}
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
     />

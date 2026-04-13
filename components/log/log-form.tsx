@@ -1,17 +1,26 @@
 'use client';
 
 import * as React from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
 import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { ConditionSliderRow } from '@/components/log/condition-slider-row';
 import { LogDatePicker } from '@/components/log/log-date-picker';
+import { LifestyleAccordion } from '@/components/log/lifestyle-accordion';
+import { ProductTriggerSelector } from '@/components/log/product-trigger-selector';
 import { submitLogSchema, type SubmitLogData } from '@/lib/schemas/log';
+import type { BodyRegion } from '@/lib/schemas/log';
+
+interface RoutineStepRow {
+  id: string;
+  productCategory: string;
+  productName: string;
+  status: string;
+}
 
 interface LogFormProps {
   conditions: string[];
+  routineSteps?: RoutineStepRow[];
   onSubmit: (data: SubmitLogData) => Promise<void>;
   isSubmitting: boolean;
 }
@@ -29,12 +38,23 @@ function formatShortDate(date: Date): string {
   return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 }
 
+const BODY_REGION_VALUES = ['cheek', 'forehead', 'chin', 'neck', 'other'] as const;
+
+function isBodyRegion(value: string | undefined): value is BodyRegion {
+  return value !== undefined && (BODY_REGION_VALUES as readonly string[]).includes(value);
+}
+
 interface SymptomState {
   severity: number | undefined;
   bodyRegion: string | undefined;
 }
 
-export function LogForm({ conditions, onSubmit, isSubmitting }: LogFormProps) {
+export function LogForm({
+  conditions,
+  routineSteps = [],
+  onSubmit,
+  isSubmitting,
+}: LogFormProps) {
   const today = new Date();
   const [logDate, setLogDate] = React.useState<Date>(today);
   const [symptoms, setSymptoms] = React.useState<Record<string, SymptomState>>(
@@ -45,6 +65,19 @@ export function LogForm({ conditions, onSubmit, isSubmitting }: LogFormProps) {
   );
   const [note, setNote] = React.useState('');
 
+  // Lifestyle state
+  const [sleepHours, setSleepHours] = React.useState<number | undefined>(undefined);
+  const [stressLevel, setStressLevel] = React.useState<number | undefined>(undefined);
+  const [dietNotes, setDietNotes] = React.useState('');
+  const [envNotes, setEnvNotes] = React.useState('');
+
+  // Product events state: Map from stepId -> event string
+  const [productEvents, setProductEvents] = React.useState<Map<string, string>>(
+    () => new Map()
+  );
+
+  const [formError, setFormError] = React.useState<string | undefined>(undefined);
+
   // Re-initialize symptom state when conditions change
   React.useEffect(() => {
     setSymptoms(
@@ -54,41 +87,98 @@ export function LogForm({ conditions, onSubmit, isSubmitting }: LogFormProps) {
     );
   }, [conditions]);
 
-  const { handleSubmit, setError, formState: { errors } } = useForm<SubmitLogData>({
-    resolver: zodResolver(submitLogSchema),
-  });
-
   // At least one severity must be touched to enable submit
   const hasSeverity = conditions.some(
     (c) => symptoms[c]?.severity !== undefined
   );
 
-  const handleFormSubmit = async () => {
+  const handleProductEventChange = React.useCallback(
+    (stepId: string, event: string | undefined) => {
+      setProductEvents((prev) => {
+        const next = new Map(prev);
+        if (event === undefined) {
+          next.delete(stepId);
+        } else {
+          next.set(stepId, event);
+        }
+        return next;
+      });
+    },
+    []
+  );
+
+  const handleFormSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setFormError(undefined);
+
     // Build symptoms array from touched conditions only
     const symptomEntries = conditions
       .filter((c) => symptoms[c]?.severity !== undefined)
-      .map((c) => ({
-        id: crypto.randomUUID(),
-        condition: c,
-        severity: symptoms[c].severity as number,
-        bodyRegion: symptoms[c].bodyRegion,
-      }));
+      .map((c) => {
+        const br = symptoms[c].bodyRegion;
+        return {
+          id: crypto.randomUUID(),
+          condition: c,
+          severity: symptoms[c].severity as number,
+          bodyRegion: isBodyRegion(br) ? br : undefined,
+        };
+      });
 
-    const data: SubmitLogData = {
-      logDate,
+    // Build trigger entries from lifestyle fields and product events
+    const triggerEntries: SubmitLogData['triggers'] = [];
+
+    if (sleepHours !== undefined) {
+      triggerEntries.push({
+        id: crypto.randomUUID(),
+        triggerType: 'sleep',
+        triggerValue: String(sleepHours),
+      });
+    }
+    if (stressLevel !== undefined) {
+      triggerEntries.push({
+        id: crypto.randomUUID(),
+        triggerType: 'stress',
+        triggerValue: String(stressLevel),
+      });
+    }
+    if (dietNotes.trim()) {
+      triggerEntries.push({
+        id: crypto.randomUUID(),
+        triggerType: 'food',
+        triggerValue: dietNotes.trim(),
+      });
+    }
+    if (envNotes.trim()) {
+      triggerEntries.push({
+        id: crypto.randomUUID(),
+        triggerType: 'environment',
+        triggerValue: envNotes.trim(),
+      });
+    }
+    for (const [stepId, event] of productEvents) {
+      triggerEntries.push({
+        id: crypto.randomUUID(),
+        triggerType: 'product',
+        triggerValue: `${stepId}:${event}`,
+      });
+    }
+
+    const data = {
+      loggedAt: logDate.toISOString(),
       symptoms: symptomEntries,
-      note: note.trim() || undefined,
+      triggers: triggerEntries,
+      notes: note.trim() || undefined,
     };
 
     const result = submitLogSchema.safeParse(data);
     if (!result.success) {
-      setError('root', { message: result.error.issues[0]?.message ?? 'Validation error' });
+      setFormError(result.error.issues[0]?.message ?? 'Validation error');
       return;
     }
 
     await onSubmit(result.data);
 
-    // Reset on success: clear sliders and notes; date stays today
+    // Reset on success: clear all fields; date stays today
     setSymptoms(
       Object.fromEntries(
         conditions.map((c) => [c, { severity: undefined, bodyRegion: undefined }])
@@ -96,6 +186,11 @@ export function LogForm({ conditions, onSubmit, isSubmitting }: LogFormProps) {
     );
     setNote('');
     setLogDate(new Date());
+    setSleepHours(undefined);
+    setStressLevel(undefined);
+    setDietNotes('');
+    setEnvNotes('');
+    setProductEvents(new Map());
   };
 
   const dateIsToday = isToday(logDate);
@@ -122,7 +217,7 @@ export function LogForm({ conditions, onSubmit, isSubmitting }: LogFormProps) {
 
   return (
     <form
-      onSubmit={handleSubmit(handleFormSubmit)}
+      onSubmit={handleFormSubmit}
       className="flex flex-col gap-6 px-4 py-6"
       noValidate
     >
@@ -161,8 +256,24 @@ export function LogForm({ conditions, onSubmit, isSubmitting }: LogFormProps) {
         ))}
       </section>
 
-      {/* TODO: Plan 03 — Lifestyle accordion goes here */}
-      {/* TODO: Plan 03 — Product trigger selector goes here */}
+      {/* Lifestyle accordion */}
+      <LifestyleAccordion
+        sleepHours={sleepHours}
+        onSleepChange={setSleepHours}
+        stressLevel={stressLevel}
+        onStressChange={setStressLevel}
+        dietNotes={dietNotes}
+        onDietNotesChange={setDietNotes}
+        envNotes={envNotes}
+        onEnvNotesChange={setEnvNotes}
+      />
+
+      {/* Product trigger selector */}
+      <ProductTriggerSelector
+        routineSteps={routineSteps}
+        productEvents={productEvents}
+        onProductEventChange={handleProductEventChange}
+      />
 
       {/* Optional free-text note */}
       <div className="flex flex-col gap-2">
@@ -185,9 +296,9 @@ export function LogForm({ conditions, onSubmit, isSubmitting }: LogFormProps) {
       </div>
 
       {/* Form-level error */}
-      {errors.root && (
+      {formError && (
         <p className="text-sm text-destructive" role="alert">
-          {errors.root.message}
+          {formError}
         </p>
       )}
 
