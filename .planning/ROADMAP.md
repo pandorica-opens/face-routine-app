@@ -132,17 +132,16 @@ Plans:
   4. User can set a logging reminder cadence (daily, every 2 days, weekly) and receives at most one push notification per chosen window; notification copy reads "Quick check — how's your skin today?" — not a guilt prompt
   5. User can view, edit, or delete any individual past log entry
   6. Push notification opt-out rate is tracked as a health metric; the system monitors for exceeding 20% opt-out in month 1
-**Plans**: 9 plans
+**Plans**: 7 plans
 
 Plans:
-- [ ] 04-01: SymptomLog + TriggerLog Drizzle schema and indexes — (user_id, logged_at) composite index for range scans; client UUID generation (crypto.randomUUID()); pending_sync outbox table in IndexedDB
-- [ ] 04-02: Daily log UI — symptom severity slider/input (1–10); multi-symptom per session; body region selector (optional); free-text note field; target: entire flow completable in <60s on 375px viewport (LOG-01, LOG-02, LOG-03, LOG-04, LOG-07)
-- [ ] 04-03: Lifestyle and product trigger inputs — sleep hours, stress 1–10, diet notes, environment notes (LOG-05); product trigger event selector linking to current routine steps with introduced/continued/paused/removed status (LOG-06)
-- [ ] 04-04: Offline log sync — IndexedDB write on submit; pending_sync outbox pattern; flushSyncQueue() on window online event and visibilitychange; POST /api/logs Server Action; idempotent upsert on UUID (LOG-08, LOG-09)
-- [ ] 04-05: Log entry history — paginated list of past entries; tap to expand; edit and delete affordances; Server Action for update and cascade delete (LOG-13)
-- [ ] 04-06: Push notification infrastructure — service worker push registration; user cadence preference (daily/every 2 days/weekly) stored in DB; notification scheduling (at most one per window); copy: "Quick check — how's your skin today?" (LOG-10, LOG-11, LOG-12)
-- [ ] 04-07: Notification opt-out tracking — capture push_notification_opted_out event in PostHog; ANA-08 health metric; alert threshold comment in code for 20% opt-out review
-- [ ] 04-08: Log analytics — LOG-14: PostHog events for log_submitted, log_skipped per user cohort; log cadence drop-off funnel; notification opt-out rate dashboard event
+- [ ] 04-01-PLAN.md — Foundation: Zod validation schemas, Drizzle schema extensions (pushSubscription table, notificationCadence on profile), Dexie v3 upgrade with pendingSyncLogs store, Wave 0 test scaffolds (LOG-01, LOG-02, LOG-09)
+- [ ] 04-02-PLAN.md — Symptom log form UI: severity sliders per condition, body region selector, date picker, notes field, submit button (LOG-01, LOG-02, LOG-03, LOG-04, LOG-07)
+- [ ] 04-03-PLAN.md — Lifestyle accordion and product trigger selector: sleep, stress, diet, environment inputs; routine step badge toggles (LOG-05, LOG-06)
+- [ ] 04-04-PLAN.md — Offline sync pipeline: Server Actions (submitLog, editLog, deleteLog), useLogSync hook, useLogMutations hook, POST /api/log batch sync route (LOG-08, LOG-09)
+- [ ] 04-05-PLAN.md — Log history: paginated list, expandable cards, edit dialog, delete confirmation, page wiring (LOG-13)
+- [ ] 04-06-PLAN.md — Push notifications: SW push handler, VAPID subscription, Vercel cron dispatch, cadence picker, permission prompt (LOG-10, LOG-11, LOG-12)
+- [ ] 04-07-PLAN.md — Analytics events, schema push, end-to-end verification checkpoint (LOG-14, ANA-08)
 **UI hint**: yes
 
 ---
@@ -287,7 +286,7 @@ Note: Phase 7 (Photo Vault) depends on Phase 4 (logging infrastructure) but not 
 | 1. Foundation | 10/10 | Complete | - |
 | 2. Quiz & Onboarding | 5/5 | Complete | - |
 | 3. Routine & Product Catalog | 0/5 | Planned | - |
-| 4. Symptom & Trigger Logging | 0/8 | Not started | - |
+| 4. Symptom & Trigger Logging | 0/7 | Planned | - |
 | 5. Progress Graphs | 0/6 | Not started | - |
 | 6. Trigger Correlation | 0/6 | Not started | - |
 | 7. Photo Vault | 0/8 | Not started | - |
