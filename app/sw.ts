@@ -32,3 +32,31 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// Push notification event handler (LOG-12)
+self.addEventListener('push', (event: PushEvent) => {
+  const data = event.data?.json() ?? {};
+  const title = data.title ?? 'Glowify';
+  const options: NotificationOptions = {
+    body: data.body ?? "Quick check \u2014 how's your skin today?",
+    icon: '/icons/icon-192x192.png',
+    badge: '/icons/badge-72x72.png',
+    data: { url: data.url ?? '/log' },
+    tag: 'daily-log-reminder',
+  };
+  event.waitUntil(self.registration.showNotification(title, options));
+});
+
+// Notification click handler — opens /log tab on tap
+self.addEventListener('notificationclick', (event: NotificationEvent) => {
+  event.notification.close();
+  const url = event.notification.data?.url ?? '/log';
+  event.waitUntil(
+    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+      for (const client of clientList) {
+        if (client.url.includes(url) && 'focus' in client) return client.focus();
+      }
+      return clients.openWindow(url);
+    })
+  );
+});
