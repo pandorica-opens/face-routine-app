@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { submitLog, editLog, deleteLog } from '@/lib/actions/log';
 import type { SubmitLogInput, EditLogInput } from '@/lib/schemas/log';
+import { analytics } from '@/lib/analytics';
 
 /**
  * useLogMutations: TanStack Query mutations for log CRUD operations.
@@ -104,6 +105,13 @@ export function useLogMutations(userId: string) {
       } else {
         toast.success("Log saved locally \u2014 will sync when you're back online");
       }
+      // PostHog: log_submitted event — metadata only, no health data (PRIV-01)
+      analytics.logSubmitted({
+        symptom_count: input.symptoms.length,
+        trigger_count: (input.triggers ?? []).length,
+        has_notes: Boolean(input.notes),
+        is_backfill: input.loggedAt !== new Date().toISOString().split('T')[0],
+      });
       // Invalidate log history cache
       void queryClient.invalidateQueries({ queryKey: ['logs', userId] });
       void queryClient.invalidateQueries({ queryKey: ['log-history', userId] });
@@ -115,8 +123,10 @@ export function useLogMutations(userId: string) {
 
   const editLogMutation = useMutation({
     mutationFn: (input: EditLogInput) => editLog(input),
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       toast.success('Log updated');
+      // PostHog: log_edited event — metadata only, no health data (PRIV-01)
+      analytics.logEdited({ log_date: input.logGroupDate });
       void queryClient.invalidateQueries({ queryKey: ['logs', userId] });
       void queryClient.invalidateQueries({ queryKey: ['log-history', userId] });
     },
@@ -127,8 +137,10 @@ export function useLogMutations(userId: string) {
 
   const deleteLogMutation = useMutation({
     mutationFn: (input: { logGroupDate: string }) => deleteLog(input),
-    onSuccess: () => {
+    onSuccess: (_data, input) => {
       toast.success('Log deleted');
+      // PostHog: log_deleted event — metadata only, no health data (PRIV-01)
+      analytics.logDeleted({ log_date: input.logGroupDate });
       void queryClient.invalidateQueries({ queryKey: ['logs', userId] });
       void queryClient.invalidateQueries({ queryKey: ['log-history', userId] });
     },

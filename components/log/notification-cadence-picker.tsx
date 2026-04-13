@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Label } from '@/components/ui/label';
 import { updateNotificationCadence } from '@/lib/actions/push';
+import { analytics } from '@/lib/analytics';
 
 interface NotificationCadencePickerProps {
   currentCadence: string;
@@ -45,6 +46,11 @@ export function NotificationCadencePicker({ currentCadence }: NotificationCadenc
     const result = await updateNotificationCadence({ cadence: value });
     if (result.success) {
       toast.success('Reminder preference updated');
+      // ANA-08: If push_notification_opted_out rate exceeds 20% in month 1,
+      // review notification cadence strategy. Monitor via PostHog dashboard.
+      if (value === 'off') {
+        analytics.pushNotificationOptedOut();
+      }
     } else {
       toast.error('Could not update preference. Please try again.');
     }
