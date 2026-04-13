@@ -14,6 +14,7 @@ import {
   index,
   uniqueIndex,
 } from 'drizzle-orm/pg-core';
+import { ne } from 'drizzle-orm';
 import { user } from '@/lib/auth-schema';
 
 // ── Timestamps helper ─────────────────────────────────────────────
@@ -76,8 +77,28 @@ export const routineStep = pgTable('routine_step', {
   affiliateUrl: text('affiliate_url'),
   affiliateExpiry: timestamp('affiliate_expiry'),
   affiliateFallbackUrl: text('affiliate_fallback_url'),
+  status: text('status').default('active').notNull(), // 'active' | 'paused' | 'removed'
+  pausedAt: timestamp('paused_at', { withTimezone: true }),
   ...timestamps,
 });
+
+// ── ProductAdoptionEvent (append-only, Phase 6 correlation input) ──
+export const productAdoptionEvent = pgTable(
+  'product_adoption_event',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    routineStepId: uuid('routine_step_id')
+      .notNull()
+      .references(() => routineStep.id, { onDelete: 'cascade' }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    eventType: text('event_type').notNull(), // 'introduced' | 'paused' | 'removed'
+    occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at').defaultNow().notNull(),
+  },
+  (t) => [index('adoption_event_user_time_idx').on(t.userId, t.occurredAt)]
+);
 
 // ── SymptomLog (time-series, high write) ─────────────────────
 export const symptomLog = pgTable(
