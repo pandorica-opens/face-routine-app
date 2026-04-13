@@ -2,11 +2,24 @@
 
 ## What This Is
 
-Glowify is a progressive web app (PWA) for people dealing with skin conditions — acne, rosacea, eczema, and similar — who want to understand what's helping and what's hurting their skin. Users complete a quiz to receive a personalized skincare routine, then track symptoms, triggers, and products over time to see real, graphed progress. An opt-in AI layer learns from their data to dynamically improve recommendations as their skin changes.
+Glowify is a skin consistency tracker (PWA) that connects visible skin changes to lifestyle habits and products over time. Think Oura Ring for skin: 4 core scores from weekly photo check-ins, daily lifestyle logging, weekly trend insights, and honest product recommendations matched to what's actually working. Built for rosacea-prone, sensitive skin (Fitzpatrick I-III first), with a Founding Contributors programme for IV-VI.
 
 ## Core Value
 
-Progress tracking — showing users concrete evidence that their skin is improving (or helping them identify why it isn't) is what keeps them coming back every week.
+Progress tracking — showing users concrete, ML-scored evidence that their skin is improving (or helping them identify why it isn't) through weekly photo check-ins and 4 primary scores.
+
+## Current Milestone: v2.0 ML Skin Scoring
+
+**Goal:** Add photo-based skin scoring — users take a guided weekly selfie, the ML pipeline extracts face zones and computes 4 primary scores (Clarity, Redness, Smoothness, Radiance) + Glow Score, displayed on a redesigned home screen with weekly trends.
+
+**Target features:**
+- Guided photo capture with MediaPipe WASM face overlay + auto-capture
+- Photo upload pipeline with async job queue (Inngest)
+- Python ML service on Modal: zone extraction + color normalization
+- Histogram-based score computation (MVP — no SegFormer training needed)
+- Home screen redesign: 4 score tiles + Glow Score + fine lines trend
+- Updated onboarding: Fitzpatrick type, birth year, skin concerns, first photo capture
+- Founding Contributors programme for Fitzpatrick IV-VI users
 
 ## Requirements
 
@@ -91,10 +104,14 @@ Progress tracking — showing users concrete evidence that their skin is improvi
 
 | Decision | Rationale | Outcome |
 |----------|-----------|---------|
-| PWA over native app | Faster MVP shipping, no App Store approval, camera/notifications still available via browser APIs | — Pending |
-| AI personalization is MVP (not v2) | Core to the product's value proposition of improving recs over time | — Pending |
-| Progress tracking is the retention core | Quiz gets users in; tracking keeps them returning weekly | — Pending |
-| Product correlation tracking (not just lifestyle) | Key differentiator — tracks which products cause improvement/worsening, not just lifestyle triggers | — Pending |
+| PWA over native app | Faster MVP shipping, no App Store approval, camera/notifications still available via browser APIs | ✓ Good |
+| Progress tracking is the retention core | Quiz gets users in; tracking keeps them returning weekly | ✓ Good |
+| v1.0 cut at Phase 5 (2026-04-14) | Ship core tracking loop first, defer correlation/AI/photos to v2 | ✓ Good |
+| Keep Next.js + Drizzle + Neon for v2 | Existing foundation works, avoid rewrite. Add Python ML service separately | — Pending |
+| Histogram-based scoring for MVP | Skip SegFormer fine-tuning initially, use color/texture analysis. Clean inference boundary allows swap later | — Pending |
+| Fitzpatrick I-III first | Rosacea/sensitive skin skews lighter tones; public datasets have better coverage. Fitz IV-VI via Founding Contributors | — Pending |
+| Weekly check-in cadence | Less friction than daily; gives routine time to show effect | — Pending |
+| Brand partnership revenue (no subscription) | Recommendations unrestricted; partner placements capped at 1 in 3 | — Pending |
 
 ## Evolution
 
