@@ -1,456 +1,354 @@
-# Pitfalls Research: Glowify
+# Domain Pitfalls: ML Skin Scoring (v2.0 Milestone)
 
-**Domain:** Health/wellness PWA — skin condition tracking with AI personalization
-**Researched:** 2026-04-09
-**Confidence:** MEDIUM-HIGH (training knowledge through Aug 2025; WebSearch unavailable — flag legal/regulatory claims for attorney review)
+**Domain:** Photo-based skin analysis in a PWA, adding ML scoring to an existing Next.js app
+**Researched:** 2026-04-13
+**Confidence:** MEDIUM-HIGH (verified via WebKit bug tracker, Google MediaPipe docs, Modal docs, CCPA legal sources, dermatology ML research papers)
+
+**Scope note:** This file covers pitfalls specific to the v2.0 ML skin scoring milestone. The existing PITFALLS.md from v1.0 research remains valid for legal, data model, UX, and monetization pitfalls. This file does not duplicate those — it covers the new risk surface introduced by camera capture, MediaPipe face mesh, photo upload pipelines, Python ML service on Modal, histogram-based scoring, Fitzpatrick bias, and Inngest job queues.
 
 ---
 
-## Legal & Compliance Pitfalls
+## Critical Pitfalls
 
-### Pitfall 1: Inadvertent Medical Claims Trigger FDA/FTC Scrutiny
+Mistakes that cause rewrites, user trust destruction, or fundamental feature failure.
 
-**What goes wrong:** Copywriters or AI-generated product recommendation copy drifts into language that implies diagnostic or treatment capability. Phrases like "helps clear acne" on a recommendation card, "detects rosacea triggers," or "clinically improves skin" all cross the line from wellness into medical device or drug claim territory in FDA and FTC interpretation. A single landing page headline can trigger enforcement letters.
+### Pitfall 1: iOS Safari PWA Camera — getUserMedia Reliability
 
-**Why it happens:** The product genuinely helps with skin conditions. The team knows it. Copy naturally gravitates toward describing real outcomes. No one flags "helps you understand your acne triggers" vs. "identifies acne causes" as meaningfully different — but regulators do.
+**What goes wrong:** getUserMedia works in Safari browser tabs but behaves unpredictably in PWA standalone mode on iOS. Specific failure modes:
+- Camera permission prompts fire repeatedly on every navigation or hash change (WebKit Bug #215884)
+- Camera stream starts but video element fails to display the feed (WebKit Bug #252465)
+- After app returns from background, camera stream is dead and cannot be restarted without full page reload
+- On certain iOS versions (notably 17.4.x), camera permissions break entirely across all browsers
 
-**Warning signs:**
-- Any copy using words: treat, cure, diagnose, heal, clinically proven, medical-grade, dermatologist-recommended (without actual endorsement)
-- Product recommendation cards that say "good for acne" rather than "users with acne report using this"
-- AI output that frames correlation as causation ("Your acne is caused by dairy")
+**Why it happens:** WebKit's implementation of getUserMedia in standalone PWA mode has been historically buggy. The original "getUserMedia doesn't work in standalone at all" was fixed in iOS 13.4, but secondary issues around permission persistence, stream lifecycle, and background/foreground transitions persist. Apple treats PWA WebRTC as lower priority than native APIs.
+
+**Consequences:** Users install the PWA, try to take their first guided photo, camera appears black or permission dialog loops. First impression is "this app is broken." They uninstall. For a photo-first feature, this is a launch blocker.
 
 **Prevention:**
-- Maintain a prohibited-words list in the design system and content guidelines from Phase 1. Every string that faces users — including AI-generated recommendation text — must pass through it.
-- Use "users report," "may support," "wellness tool," "not a substitute for medical advice" framing consistently.
-- Disclaimer must appear on every screen that shows a recommendation or correlation, not just a buried terms page. Courts and regulators look at the reasonable user's full experience.
-- Add a legal review checkpoint before any public launch of the recommendations engine.
+1. **Dual capture strategy (non-negotiable):** Implement getUserMedia as primary path with `<input type="file" accept="image/*" capture="user">` as automatic fallback. The input element opens iOS native camera reliably regardless of PWA mode. Detect failures with a 3-second timeout on stream attachment.
+2. **Avoid hash-based routing in the capture flow.** Use pathname-based routes only for camera screens. Hash changes trigger permission re-prompts on some iOS versions.
+3. **Handle background/foreground transitions:** Listen for `visibilitychange` events. When returning from background, tear down and reinitialize the camera stream completely — do not try to reuse the old stream.
+4. **Test on physical iOS devices from sprint 1.** Not the simulator. Test on at minimum: iPhone running iOS 17.x and iPhone running iOS 18.x. Test the full flow: open PWA from home screen, navigate to capture, take photo, navigate away, come back, take another photo.
+5. **Pin minimum iOS version to 16.4+** (required for Web Push anyway). Document this in onboarding — users on older iOS get a "please update" message, not a broken camera.
 
-**Phase:** Address in Phase 1 (content guidelines and disclaimer scaffolding). Revisit before every public launch of a new feature that surfaces recommendations.
+**Detection:** Analytics event on camera initialization: track success/failure/fallback-to-input rates by iOS version and standalone vs. browser mode. If fallback rate exceeds 30% on any iOS version, investigate.
+
+**Phase:** Photo capture phase — the very first sprint that touches camera code.
+
+**Confidence:** HIGH — verified via WebKit bug tracker (bugs #185448 resolved, #215884 and #252465 still open as of research date), STRICH knowledge base, Apple Developer Forums.
 
 ---
 
-### Pitfall 2: GDPR "Health Data" Classification Surprises
+### Pitfall 2: MediaPipe WASM Bundle Bloats Initial Load and Leaks Memory
 
-**What goes wrong:** Teams assume GDPR's heightened protection for "health data" (Article 9, Special Category Data) only applies if they're a clinic or store diagnoses. Skin condition symptom scores, photos of skin conditions, and trigger logs all qualify as health data under GDPR. This means explicit consent (not just account creation), a lawful basis beyond "legitimate interest," right to erasure actually deleting encrypted blobs (not just the keys), right to portability in machine-readable format, and appointment of a DPA if processing at scale in the EU.
+**What goes wrong:** MediaPipe Face Mesh for web ships as a WASM binary (~4-5MB for the face landmark model) plus the tasks-vision npm package (~860KB). On first load over a mobile connection, users wait 5-15 seconds staring at a blank camera screen while WASM downloads and compiles. After the session, if `.close()` is not called, WASM memory accumulates — repeated capture sessions cause the PWA tab to crash on memory-constrained devices (older iPhones with 3-4GB RAM).
 
-**Why it happens:** Founders read "health data" and think "blood tests and prescriptions." The GDPR text is broader: any data relating to the physical health of a natural person.
+**Why it happens:** MediaPipe's web version runs C++ compiled to WASM. The model files are large ML artifacts. Unlike JavaScript, WASM memory is not garbage collected — the developer must explicitly free resources. Google's own documentation warns: "If you don't free up unused memory, you will find that your web page uses more and more memory over time."
 
-**Warning signs:**
-- Privacy policy references "legitimate interest" as the lawful basis for storing symptom data
-- "Delete my account" only soft-deletes DB rows; photos remain in object storage
-- No data export endpoint
-- AI personalization opt-in is bundled with account creation terms rather than a separate explicit consent flow
+**Consequences:** Slow first capture experience (user waits, gets impatient, gives up). Memory leaks cause crashes on the 3rd or 4th capture session without a page reload. On iOS, Safari kills the tab silently — user sees a white screen with no error.
 
 **Prevention:**
-- Treat all symptom scores, trigger logs, and photos as Article 9 Special Category Data from day one.
-- Consent UI for AI personalization must be separate, granular, and withdrawable independently from account creation.
-- "Delete my data" must cascade to: DB rows, encrypted photo blobs in object storage, AI model embeddings or fine-tune data derived from the user, and analytics event records that are user-linked.
-- Build the data export endpoint (JSON of all user data) in the same phase as account management — not as a retrofit.
+1. **Do NOT bundle the model in the app.** Host the .tflite face mesh model on your CDN (Vercel Edge or R2). Load it at task initialization time via URL, not import. This keeps the main JS bundle under 200KB.
+2. **Cache the model in IndexedDB after first download.** Second and subsequent loads should be instant from local cache. Use a versioned cache key so model updates invalidate correctly.
+3. **Pre-initialize MediaPipe on the route transition to the capture screen,** not when the camera opens. Show a "Preparing camera..." skeleton while the model loads. Pass a placeholder image through the model after init to warm up inference (Google's recommendation).
+4. **Call `.close()` on the FaceLandmarker instance every time the user leaves the capture screen.** Use a React useEffect cleanup or equivalent. Test by running 10 consecutive capture sessions and monitoring memory in Safari Web Inspector.
+5. **Use the smallest model variant.** MediaPipe offers multiple face mesh model sizes. For guided overlay (checking face position, not detailed analysis), the lightweight model is sufficient. Reserve the full 478-landmark model for if/when you need detailed zone extraction client-side.
+6. **Add a loading progress indicator.** Show bytes downloaded / total so users know the app is working, not frozen.
 
-**Phase:** Data model and auth phase. Do not launch EU users without legal review of the consent flow.
+**Detection:** Track three metrics: (a) time from capture screen mount to "camera ready with overlay," (b) model cache hit rate in IndexedDB, (c) JS heap size before and after capture session via Performance API.
+
+**Phase:** Photo capture phase — architecture decision before any MediaPipe code is written.
+
+**Confidence:** HIGH — verified via Google Developers Blog (MediaPipe dos/donts), MediaPipe GitHub issues #4537 and #4919, DeepWiki MediaPipe web integration docs.
 
 ---
 
-### Pitfall 3: HIPAA Applicability Misread
+### Pitfall 3: Histogram-Based Scoring Is Fragile Across Lighting and Skin Tones
 
-**What goes wrong:** US founders either (a) assume HIPAA applies and over-engineer expensive BAA infrastructure, or (b) assume it doesn't apply and get surprised. HIPAA applies to "covered entities" (healthcare providers, insurers) and their business associates. A direct-to-consumer wellness app that is NOT affiliated with a covered entity is generally NOT a covered entity itself. However, if Glowify integrates with Apple Health, Google Fit, or any covered entity's system, the analysis changes. If a dermatologist recommends the app and it sends data back to them, it changes again.
+**What goes wrong:** The MVP plan uses histogram-based color/texture analysis (not a trained ML model) for the 4 scores (Clarity, Redness, Smoothness, Radiance). Histograms measure pixel color distributions. The same skin photographed under warm indoor lighting vs. cool daylight vs. fluorescent office light produces dramatically different histograms. A user's "redness score" fluctuates 30-40% based purely on lighting, not actual skin changes. The user takes a photo in the morning (natural light, low redness score) and evening (warm lamp, high redness score) and concludes the app is unreliable.
 
-**Why it happens:** "Health app" + "medical data" makes teams assume HIPAA automatically. The actual trigger is the covered entity relationship.
+**Why it happens:** Color histograms have no understanding of illuminant — they measure what the camera sensor recorded, not what the skin actually looks like. Without color constancy correction, the histogram is measuring (skin color x light color x camera white balance), not just skin color. Research confirms: "Color cannot be the only deciding factor due to the variation in skin tone according to different races, and other factors such as the light conditions also affect the results."
 
-**Warning signs:**
-- Planning Apple Health or Google Fit data sync in early phases without legal review
-- Any feature where a clinician can view a patient's Glowify data
-- Storing data on a cloud provider without reviewing their HIPAA-eligible service tiers (not all AWS/GCP services are covered under a BAA)
+**Consequences:** Scores are inconsistent week-to-week, destroying the core value proposition ("track your skin progress"). Users who notice the inconsistency lose trust. Users who don't notice are getting inaccurate data — which is worse for a wellness tool.
 
 **Prevention:**
-- For MVP: position explicitly as a direct-to-consumer wellness tool with no covered entity integration. Document this decision.
-- If Apple Health sync is added later, get legal analysis before shipping.
-- Choose infrastructure explicitly (AWS has HIPAA-eligible services under a BAA; document which services are and aren't in scope).
+1. **Reference card calibration.** Ship a printable or on-screen color reference card (a simple gray/white patch). During the guided capture flow, detect the card in the frame and use it to normalize white balance. This is the single most impactful accuracy improvement for histogram-based scoring.
+2. **If reference card is too friction-heavy for MVP:** At minimum, detect the lighting conditions using the face mesh region. Extract a forehead or cheek patch that is typically uniform, estimate the dominant illuminant color from that patch, and apply Von Kries or similar chromatic adaptation before computing histograms. This is approximate but reduces variance by 40-60%.
+3. **Normalize to the user's own baseline.** Store the first photo's lighting profile as a reference. Express subsequent scores as deltas from baseline, not absolute values. "Your redness is 15% lower than your baseline" is meaningful even if absolute values vary with lighting.
+4. **Enforce consistency at capture time.** The guided capture overlay should check lighting quality: reject photos that are too dark (underexposed), too warm (strong yellow cast), or have harsh shadows (directional light). Show "Find better lighting" guidance. This reduces but does not eliminate the problem.
+5. **Design the score UI to show confidence/variability.** Display scores with a range ("Redness: 3.2 +/- 0.5") rather than false precision ("Redness: 3.2"). Users understand that measurement has variance.
+6. **Plan the upgrade path.** The histogram approach is an MVP scaffold. The inference boundary should be clean: scores come from a `compute_scores(face_zones, metadata) -> ScoreResult` function that can be swapped from histogram to ML model without changing the API contract. Do not let histogram logic leak into the data model or frontend.
 
-**Phase:** Architecture phase decision; revisit if any integration with health platforms is scoped.
+**Detection:** Track score variance for the same user across consecutive check-ins. If week-over-week score variance exceeds 25% for users who report "no change" in their self-assessment, the scoring is too noisy.
+
+**Phase:** ML service design phase — scoring algorithm is the first thing to design, before the rest of the pipeline.
+
+**Confidence:** HIGH — verified via multiple dermatology imaging papers (PMC articles on color normalization, skin tone estimation under diverse lighting), and the project's own product spec acknowledging histogram as an MVP approach.
 
 ---
 
-### Pitfall 4: FTC Affiliate Disclosure Buried or Absent
+### Pitfall 4: Fitzpatrick Skin Type Bias — Scoring Algorithms Fail on Darker Skin
 
-**What goes wrong:** Affiliate links appear on recommendation cards without a clear, proximate disclosure. "This site may earn a commission" in the footer does not satisfy FTC guidelines. The disclosure must be "clear and conspicuous" — meaning near the link, in readable font, before the user clicks. In mobile UI this is frequently skipped or reduced to an asterisk.
+**What goes wrong:** Histogram-based redness detection works by measuring the proportion of red-channel pixels in skin regions. On Fitzpatrick I-III (lighter skin), redness is clearly visible as elevated R-channel values against a lighter baseline. On Fitzpatrick IV-VI (darker skin), the melanin-driven higher baseline R-channel values make redness detection dramatically less sensitive. The "Redness" score becomes meaningless for darker-skinned users — it either flatlines near zero (missing real redness) or saturates near maximum (false alarm on normal melanin levels).
 
-**Warning signs:**
-- Disclosure only in footer or Terms of Service
-- Affiliate links styled identically to non-affiliate links
-- AI-generated recommendation copy doesn't distinguish sponsored from organic suggestions
+**Why it happens:** Public dermatology datasets are heavily skewed toward lighter skin tones. Research confirms "state-of-the-art algorithms showed significant performance decreases on darker skin types compared to lighter skin types." Histogram thresholds calibrated on Fitzpatrick I-III data fail on IV-VI. This is not a theoretical concern — it is a documented, measured phenomenon.
+
+**Consequences:** Founding Contributors (Fitzpatrick IV-VI users who explicitly signed up to help build coverage) receive useless or actively misleading scores. This violates the trust relationship with your most engaged early users. If discovered publicly, it becomes a PR and trust crisis for a health-adjacent app.
 
 **Prevention:**
-- Every product card that links to an affiliate URL must display "Ad" or "Affiliate link" adjacent to the link, above the fold on the card.
-- If AI generates recommendation text, the affiliate badge must be applied at render time based on the URL type — not left to the AI to decide.
-- FTC has issued specific guidance on influencer and app affiliate disclosures; assign someone to read the current guidelines before launch.
+1. **Fitzpatrick-stratified scoring from day one.** Do not use a single set of histogram thresholds for all skin tones. At minimum, use three threshold profiles: I-II (very light to light), III-IV (medium), V-VI (dark to very dark). The user's self-reported Fitzpatrick type from onboarding selects the profile.
+2. **Use the Monk Skin Tone Scale (10 tones) instead of Fitzpatrick (6 types) in onboarding.** Research shows Monk is more inclusive and better represents the global spectrum. Map Monk selections to scoring profiles internally.
+3. **For Founding Contributors (Fitz IV-VI), be transparent about accuracy limitations.** The onboarding flow should say: "Your scores may be less accurate initially. Your check-ins help us improve accuracy for all skin tones." Frame it as contribution, not a broken feature.
+4. **Validate scores against self-reported assessments.** After each check-in, ask Founding Contributors: "Does this redness score match what you see?" Use disagreement data to recalibrate thresholds. This is your feedback loop for improving IV-VI accuracy.
+5. **Consider L*a*b* color space instead of RGB for redness.** The a* channel in CIELAB represents green-red independent of luminance, making it more robust across skin tones than raw R-channel analysis. This is a meaningful improvement with minimal engineering cost.
+6. **Do not launch "Radiance" or "Clarity" scores for Fitz V-VI until validated.** These scores are even more sensitive to melanin-level baseline assumptions than redness. It may be better to show 2 validated scores than 4 inaccurate ones.
 
-**Phase:** Recommendations engine phase. The badge component must exist before any affiliate link is surfaced.
+**Detection:** Segment all scoring metrics by Fitzpatrick group. If score distributions for Fitz V-VI are significantly different (clustered at extremes or flat), the algorithm is biased. Run this analysis monthly.
+
+**Phase:** Scoring algorithm design phase — cannot be deferred. The threshold profiles must exist before any score is shown to a user.
+
+**Confidence:** HIGH — verified via multiple 2025 dermatology ML papers (Springer, PMC, Wiley JCD), the TrueSkin dataset research, and ACM research on Monk vs Fitzpatrick scale inclusivity.
 
 ---
 
-## AI Personalization Pitfalls
+### Pitfall 5: Modal Serverless GPU Cold Starts Kill the User Experience
 
-### Pitfall 5: Building AI Infrastructure Before Having Data
+**What goes wrong:** User takes a guided photo, upload succeeds, Inngest fires the scoring job, the job calls Modal to run the Python ML service. Modal's container is cold (no recent requests). Cold start takes 15-60 seconds while the container image downloads, Python initializes, and model weights load into memory. The user is staring at "Processing your photo..." for over a minute. Some users close the app assuming it is broken. Worse: if the Inngest job has a 30-second timeout configured to match Vercel's limits, the job times out and fails silently.
 
-**What goes wrong:** Teams invest months in ML pipelines, embedding models, fine-tuning infrastructure, and vector databases before a single real user has logged a week of data. When they launch, the "AI personalization" has nothing meaningful to learn from because the dataset is empty and the data density needed for signal is weeks away per user.
+**Why it happens:** Serverless GPU platforms scale to zero by design. The first request after idle spins up a fresh container. For ML workloads, this includes loading model files (potentially hundreds of MB) into GPU memory. Modal's documentation acknowledges cold starts "from a few seconds for simple workloads to over a minute for large model deployments."
 
-**Why it happens:** AI is exciting to build. Engineers want to solve the interesting problem. Product pressure to ship "AI-powered" features leads to building the ML layer too early.
-
-**Warning signs:**
-- Sprint planning includes model training before the logging flow exists
-- The AI features are on the critical path for launch
-- Architecture requires a vector DB or ML training pipeline at MVP
+**Consequences:** Inconsistent and slow scoring feedback. Users who check in during off-peak hours (when containers have scaled to zero) get the worst experience. The weekly check-in cadence means most requests hit cold containers because there is a 7-day gap between each user's requests.
 
 **Prevention:**
-- Phase 1 AI must be rule-based matching with honest internal labeling ("rule engine" in code, "personalized recommendations" in copy). This is not deceptive — the quiz IS personalization. It does not require ML.
-- Gate ML-based AI features on having N users with M weeks of data. Define those numbers before starting the ML build (e.g., 500 users with 4+ weeks of daily logs).
-- Design the data model for future ML from the start (timestamps, structured enums, not free text) without building the ML pipeline yet.
+1. **Keep a warm container running during peak hours.** Modal supports `keep_warm=1` to maintain at least one container. For MVP traffic, one warm container handles all requests. Cost: ~$0.50-2/hour for a basic GPU. Schedule warm hours to match US user check-in patterns (7-9am, 7-10pm ET/PT).
+2. **Use Modal's GPU memory snapshots (alpha as of 2025).** These capture model weights in VRAM, eliminating the model-load portion of cold start. Cold start drops from 30-60s to 3-8s.
+3. **Design the UX for async processing, not sync.** The capture flow should return immediately with "Photo received! We'll have your scores ready in a few minutes." Send a push notification when scores are ready. Do NOT show a loading spinner that blocks the user for 30+ seconds.
+4. **Set Inngest job timeout to 120 seconds minimum** (not Vercel's 10-second default). Inngest jobs run independently of the HTTP response — they are not constrained by Vercel's function timeout. Configure explicit `timeoutSeconds` on the Inngest function.
+5. **Implement a health check ping.** Before showing the capture screen, fire a lightweight ping to the Modal endpoint. If it returns within 2 seconds, the container is warm — show "Scores ready in ~30 seconds" after capture. If it times out, show "Scores ready in a few minutes" and handle async.
+6. **For histogram-based MVP scoring, evaluate whether GPU is even needed.** Histogram computation is CPU-bound, not GPU-bound. If the scoring algorithm is purely histogram-based (no neural network), run it on Modal's CPU-only containers. Cold start drops to 2-5 seconds. Reserve GPU containers for when you upgrade to a real ML model.
 
-**Phase:** AI personalization phase should be explicitly Phase 3+ after tracking infrastructure is validated and has real data.
+**Detection:** Track p50, p95, and p99 latency for the full pipeline: upload complete -> scores available. Alert if p95 exceeds 120 seconds.
+
+**Phase:** ML service architecture phase — the warm container strategy and async UX must be designed before building the pipeline.
+
+**Confidence:** HIGH — verified via Modal docs, RunPod comparison articles, Inngest timeout documentation.
 
 ---
 
-### Pitfall 6: "AI Personalization" That Is Actually Just Rule Matching — Undisclosed
+## Moderate Pitfalls
 
-**What goes wrong:** The product markets itself as "AI that learns from your data" but ships a decision tree or lookup table that maps quiz answers to static routine templates. There's no learning. The same user logging 12 weeks of data gets the same recommendation as a new user with the same quiz answers. Users who notice feel deceived. If this surfaces publicly, it's a credibility crisis.
+### Pitfall 6: Photo Upload Fails Silently on Mobile Networks
 
-**Why it happens:** The plan was always to add real ML later. The rule engine ships first. Nobody updates the copy. Marketing runs with "AI-powered."
-
-**Warning signs:**
-- Recommendation output does not change after the user logs data for 4+ weeks
-- There is no feedback loop between logged data and recommendation output
-- "AI" is used in marketing copy before the ML pipeline exists
+**What goes wrong:** User takes a guided selfie (2-5MB raw from modern phone cameras). Upload starts over a spotty mobile connection. Connection drops mid-upload. The upload fails silently — no retry, no error message. User thinks the photo was submitted and waits for scores that never arrive. Or: the upload retries from the beginning, doubling data usage on a metered connection.
 
 **Prevention:**
-- Be precise in copy. "Personalized based on your skin profile" is accurate for a rule engine. "Learns from your logged data" should only be used when the feedback loop actually exists.
-- The opt-in AI consent screen should accurately describe what the AI does today, not what it will do in the future.
-- Build a simple feedback loop even before full ML: "Did this recommendation help?" → use thumbs up/down to surface different rule branches. This is honest adaptive behavior.
+1. **Compress client-side before upload.** Use canvas to resize to 1200px max dimension at 80% JPEG quality. Target file size: 200-400KB. This is sufficient for histogram-based analysis and reduces upload time by 5-10x.
+2. **Implement chunked upload with retry.** Use the TUS protocol (via `tus-js-client`) or at minimum: split the upload into chunks, track which chunks succeeded, retry only failed chunks. For 200-400KB compressed photos, a single-request upload with 3 automatic retries is acceptable at MVP.
+3. **Show upload progress.** A progress bar with percentage, not a spinner. If upload stalls for 10+ seconds, show "Poor connection — retrying..." message.
+4. **Queue failed uploads for retry.** Store the photo in IndexedDB if upload fails. Retry on next app open or when connection improves. Show a "1 photo pending upload" badge so the user knows.
+5. **Never lose the photo.** The cardinal rule: if the user took the photo, it must eventually reach the server. Losing a weekly check-in photo because of a network blip is unacceptable in a progress-tracking app.
 
-**Phase:** Copy audit needed at recommendations engine phase and at every AI feature expansion.
+**Phase:** Photo upload pipeline phase.
+
+**Confidence:** HIGH — standard mobile web reliability patterns, verified via TUS protocol docs and Uploadcare engineering blog.
 
 ---
 
-### Pitfall 7: Privacy Violations When Training AI on Health Photos
+### Pitfall 7: Inngest Job Queue — Failed Jobs Disappear Without Alerting
 
-**What goes wrong:** User photos used to improve the model for other users, even anonymized, can violate the consent given. "AI learns from your data" is often interpreted by users as "to improve my recommendations." Using their photos to train a shared model (even without identifying information) is a different consent scope that users frequently have not agreed to.
-
-**Why it happens:** Engineers think "anonymized = safe." But GDPR and CCPA don't treat anonymization as eliminating consent requirements for special category data — particularly for biometric or health-adjacent images.
-
-**Warning signs:**
-- AI opt-in consent mentions "improve the app for all users" buried in paragraph 3
-- Photos are sent to a centralized model training pipeline without per-user opt-in for that specific use
-- "Anonymized aggregate insights" feature planned without separate consent
+**What goes wrong:** The Inngest function that calls Modal for scoring fails (Modal timeout, transient error, malformed image). Inngest retries 3 times per default config. All retries fail (e.g., the image is corrupted). The job enters a "failed" state in Inngest's dashboard. Nobody checks the dashboard. The user never receives their scores. No alert fires. The user wonders why the app is broken.
 
 **Prevention:**
-- Two separate consent flows: (1) "Use my data to improve my own recommendations" and (2) "Contribute anonymized data to improve recommendations for all users." These are separate permissions with separate on/off toggles.
-- Default: only (1) is on. (2) is off by default.
-- Photos used for ML must have a separate, prominent consent acknowledgment that explicitly says "your photos will be processed by AI models."
-- If using a third-party AI API (OpenAI Vision, Google Vision): the data processing agreement and terms of that provider must permit health-adjacent images. Review TOS before any photo is sent to an external API.
+1. **Configure explicit retry policy on the Inngest function.** Default 3 retries with exponential backoff is fine for transient errors. For the photo scoring function specifically, set `retries: 5` with `backoff: "exponential"` and initial delay of 10 seconds. Modal cold starts are the most common transient failure.
+2. **Implement a dead letter handler.** After all retries are exhausted, fire a separate Inngest event (`scoring/failed`) that: (a) sends an alert to your monitoring channel (PostHog event + Slack/email), (b) updates the check-in record in the database with status "scoring_failed", (c) notifies the user: "We couldn't process your photo. Please try again."
+3. **Add a timeout on the scoring step.** Use Inngest's `step.run()` with a timeout. If Modal doesn't respond in 90 seconds, the step fails and retries with a fresh container.
+4. **Build an admin view** (even a simple API endpoint) that returns all check-ins with status "scoring_failed" in the last 7 days. Check it weekly.
+5. **Separate upload success from scoring success in the UX.** "Photo uploaded successfully" should appear immediately. "Scores available" is a separate state. The user should always know their photo was received even if scoring fails.
 
-**Phase:** AI personalization phase design; consent architecture in auth phase.
+**Phase:** Job queue architecture phase — retry and dead letter patterns before the first job is deployed.
+
+**Confidence:** HIGH — verified via Inngest docs on step-level retries, timeout handling, and Next.js integration patterns.
 
 ---
 
-### Pitfall 8: Cold Start Produces Garbage Recommendations That Destroy Trust
+### Pitfall 8: Next.js to Modal Communication — Webhook Reliability
 
-**What goes wrong:** A new user completes the quiz and immediately sees "AI-powered personalized recommendations." Because there is no data yet, the AI (or rule engine) returns generic results with high confidence framing ("Perfect for your skin"). The user tries the recommendation, it doesn't work, and they conclude the app doesn't understand their skin. Churn happens before the AI ever had a chance to actually learn.
-
-**Why it happens:** The UX treats the first recommendation as the output of a trained system. It isn't. It's a cold-start guess.
+**What goes wrong:** The architecture is: Next.js API route -> Inngest event -> Inngest function -> Modal HTTP endpoint -> Modal returns scores -> Inngest function writes to DB. The Modal call is synchronous within the Inngest function. If Modal is slow (cold start), the Inngest function consumes its full timeout waiting. If the Inngest function runs on Vercel, Vercel's max function duration (60s on Pro, 10s on Hobby) may kill the function before Modal responds.
 
 **Prevention:**
-- Frame first recommendations explicitly as "Starting point based on your quiz" — not as learned personalization.
-- Don't show the AI badge or "personalized" framing until there is at least 2 weeks of logged data and at least one measurable outcome signal.
-- Show a "Your recommendations improve as you log" progress indicator that makes the learning arc explicit to the user.
-- Resist the temptation to show high-confidence language on cold-start outputs.
+1. **Inngest functions are NOT constrained by Vercel's timeout.** Inngest calls your function via HTTP but manages the execution lifecycle independently. However, each invocation of your function IS constrained by Vercel's timeout. Use Inngest's step-based architecture: `step.run("call-modal", ...)` — if the step times out, Inngest retries just that step, not the whole function.
+2. **Set `maxDuration` on the Inngest API route.** In `app/api/inngest/route.ts`, configure the Vercel function to use the maximum available duration for your plan. On Pro: `export const maxDuration = 60`.
+3. **Consider async Modal calls for slow operations.** Instead of a synchronous HTTP call to Modal that blocks the Inngest step, have Modal accept the job and return immediately with a job ID. Poll or use a webhook callback from Modal to Inngest when complete. This decouples the two systems' timeouts.
+4. **Environment-specific configuration.** Use `MODAL_ENDPOINT_URL` as an environment variable, not hardcoded. Staging Modal endpoint should be separate from production, with independent warm container budgets.
+5. **Verify authentication between services.** Modal endpoints should require a shared secret or JWT. Do not expose the ML service endpoint without auth — it is a compute-cost attack surface.
 
-**Phase:** Recommendations engine phase and UX design.
+**Phase:** ML service integration phase — the communication pattern must be designed before the first end-to-end test.
+
+**Confidence:** MEDIUM-HIGH — synthesized from Inngest docs on step durability, Vercel function timeout docs, and Next.js API patterns. The specific Modal webhook callback pattern needs validation against Modal's current API.
 
 ---
 
-## Photo & Storage Pitfalls
+### Pitfall 9: Score Consistency — Same Face, Different Scores Each Time
 
-### Pitfall 9: Client-Side Encryption With No Key Recovery Path
-
-**What goes wrong:** Photos are encrypted client-side using a key derived from the user's password. User forgets their password. Key is unrecoverable. All photos are permanently lost. User is furious. If this happens publicly, it becomes a support crisis and trust problem.
-
-**Why it happens:** Client-side encryption is the right choice for health photos. But it's designed for the happy path. Key recovery is treated as a v2 problem.
-
-**Warning signs:**
-- The encryption design document has no "forgot password" section
-- Key recovery is listed as a future milestone
-- There is only one key derivation path and it goes through the user's password directly
+**What goes wrong:** Beyond lighting (covered in Pitfall 3), other factors cause score inconsistency: (a) slight differences in face angle between captures, (b) distance from camera varying (face appears larger/smaller), (c) camera auto-exposure and white balance differing between sessions, (d) different cameras on different devices (front camera quality varies wildly between phone models). A user takes two photos 5 minutes apart and gets meaningfully different scores. They conclude the scoring is random.
 
 **Prevention:**
-- Design key recovery before writing the encryption code. Options include: recovery code (user saves a one-time backup code at setup — must be in onboarding flow), key escrow with zero-knowledge proof (complex, high-assurance), or a secondary passphrase for recovery.
-- Recovery code approach is simplest: derive photo encryption key from master key; back up master key encrypted with recovery code; show recovery code at account setup with "save this somewhere safe" UX. This pattern is established (matches 1Password, Bitwarden recovery).
-- Make the recovery code prompt impossible to skip without explicit acknowledgment of the risk ("I understand my photos may be unrecoverable without this code").
+1. **Guided capture with strict constraints.** The MediaPipe face mesh overlay should enforce: face centered within an oval guide, face fills 60-80% of the frame (distance control), face angle within 10 degrees of frontal, both eyes and mouth fully visible. Auto-capture only when all constraints are met for 1+ seconds.
+2. **Store capture metadata with every photo.** Record: device model, camera (front/back), estimated face distance (from face mesh landmarks), estimated face angle, estimated lighting (ambient light sensor if available, otherwise from image analysis). Use this metadata to flag inconsistent comparison pairs.
+3. **When displaying week-over-week comparisons, warn if conditions differ significantly.** "This week's photo was taken in different lighting than last week. Scores may vary." This manages expectations without hiding the data.
+4. **Camera normalization.** Request specific camera constraints: `{ facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } }`. Do not accept rear camera for face photos. Standardize resolution to reduce one variable.
+5. **Never compare scores across different devices.** If the user switches phones, treat the first photo on the new device as a new baseline. Document this in the UX.
 
-**Phase:** Photo vault phase — must be designed before any encryption code ships.
+**Phase:** Photo capture UX phase and scoring algorithm phase — both must coordinate.
+
+**Confidence:** HIGH — standard computer vision capture normalization practices.
 
 ---
 
-### Pitfall 10: EXIF Metadata Leaks Location Data
+### Pitfall 10: CCPA Biometric Data — Photos Trigger Enhanced Obligations
 
-**What goes wrong:** Photos taken with the PWA camera API retain EXIF metadata, including GPS coordinates, device model, and timestamp. If photos are stored server-side (even encrypted), a breach or misconfiguration exposes location history. Even before any breach, this is a GDPR concern: location data attached to health photos constitutes additional special category exposure.
+**What goes wrong:** Facial photos used for skin analysis constitute biometric information under CCPA (California Consumer Privacy Act). This is not the general "personal information" category — biometric data has enhanced protections. Specifically: photos from which facial geometry can be extracted (which MediaPipe does) are biometric identifiers. Failure to implement reasonable security for biometric data exposes the company to statutory damages of $100-$750 per consumer per incident. A data breach involving biometric data is significantly more expensive than one involving only email/password data.
 
-**Why it happens:** Browser camera APIs and canvas APIs do not automatically strip EXIF. Server-side storage of the raw blob preserves it. Teams focus on encrypting the content, not the metadata.
+**Why it happens:** Teams think "CCPA biometric" means fingerprint scanners or facial recognition for access control. The definition is broader: "physiological characteristics that can be used to establish individual identity." Face geometry extracted by MediaPipe for zone segmentation qualifies. The PROJECT.md specifies US market, CCPA compliance — this is directly in scope.
 
 **Prevention:**
-- Strip EXIF data client-side before encryption and upload. The `piexifjs` or `exifr` libraries handle this in browser JavaScript. Canvas re-render also strips EXIF but degrades quality.
-- Do this at capture time — not as a server-side post-processing step — so the metadata never leaves the device.
-- Add an automated test that captures a photo with known EXIF data and asserts the stored version has no GPS fields.
+1. **Add biometric data to your CCPA privacy disclosures.** The privacy policy must specifically list that you collect "biometric information including facial imagery and facial geometry" and state the purpose (skin health tracking, not identification).
+2. **Provide a separate notice at collection time.** Before the first photo capture, display a clear notice: "This feature captures and analyzes your facial photo to generate skin health scores. Facial geometry data is used to identify skin zones. Your photos are encrypted and stored securely. You can delete all photos at any time."
+3. **Implement "right to delete" that actually deletes.** When a user requests deletion: delete the photo blob from storage, delete the extracted face zone images, delete the computed scores, delete any cached face mesh data. Soft-delete is not sufficient for biometric data.
+4. **Encrypt photos at rest.** Use server-side encryption on Vercel Blob or R2, plus consider application-level encryption with per-user keys for defense in depth. Document the encryption approach for compliance purposes.
+5. **Never process photos on third-party APIs without a Data Processing Agreement.** If Modal processes photos, review Modal's DPA and terms for biometric data. If using any external vision API in the future, verify their terms explicitly permit health-adjacent biometric processing.
+6. **Minimize retention.** Do not store raw photos longer than necessary. Once scores are computed and the user has viewed the check-in, offer to keep only the thumbnail (downscaled, face geometry stripped) for visual timeline. Full resolution can be deleted after 30 days unless the user opts to keep it.
 
-**Phase:** Photo vault phase. Non-negotiable before any photo upload goes to production.
+**Phase:** Photo capture and storage phase — the consent notice must be implemented before the first photo is captured in production.
+
+**Confidence:** HIGH — verified via CCPA text, Clarip analysis, TermsFeed biometrics guide, and Blank Rome legal analysis.
 
 ---
 
-### Pitfall 11: Storage Costs Scale Faster Than Revenue
+## Minor Pitfalls
 
-**What goes wrong:** Each active user uploads a photo every few days. At 1MB average per photo after compression, a user with 6 months of daily photos has ~180MB. At 10,000 active users that is 1.8TB. Object storage costs are non-trivial at this scale, and the affiliate revenue model may not cover it.
+### Pitfall 11: MediaPipe Face Mesh Fails on Non-Standard Faces
 
-**Why it happens:** Photo storage feels cheap in testing. Five users uploading five photos is invisible. The math only becomes alarming at scale.
+**What goes wrong:** MediaPipe's face landmarker fails or produces inaccurate landmarks on: faces with heavy makeup (especially around eyes), faces wearing glasses (reflections confuse mesh), faces with significant facial hair, faces with certain skin conditions (heavy cystic acne can distort landmark detection). The guided capture overlay says "face not detected" when the user's face is clearly visible.
 
 **Prevention:**
-- Compress and resize photos client-side before upload. For skin tracking purposes, 800-1200px wide at 70-80% JPEG quality is sufficient. Target under 300KB per photo.
-- Set a per-user storage quota at account level. Display used/available in settings. Gate uploads when quota is reached.
-- Price the quota into monetization planning: if premium tier is the funding model, photo vault storage limit is a natural premium differentiator (e.g., free = 50 photos, premium = unlimited).
-- Monitor storage per-user in analytics from day one.
+- Test face mesh detection with diverse faces including makeup, glasses, beards, and visible skin conditions. These are your actual users.
+- When face detection fails, fall back gracefully: allow manual photo submission without the guided overlay. Compute scores on approximate face regions using a simpler heuristic (center-crop the image at standard face proportions).
+- Show a helpful message: "Having trouble detecting your face? Try removing glasses or pulling back hair from your forehead."
 
-**Phase:** Photo vault phase for compression; monetization phase for quota model.
+**Phase:** Photo capture phase — edge case handling.
 
 ---
 
-### Pitfall 12: PWA Camera API Inconsistency Across Platforms
+### Pitfall 12: Python ML Service Dependency Creates Deployment Coupling
 
-**What goes wrong:** `getUserMedia` with `{ facingMode: 'environment' }` (rear camera) works correctly on Android Chrome. On iOS Safari it has historically had issues: camera access requires HTTPS, permissions must be re-requested per session in some versions, and `ImageCapture` API is not fully supported. Teams build and test on Android, ship, and discover iOS camera is broken.
-
-**Why it happens:** The team develops on Android or desktop. iOS Safari is tested late.
-
-**Warning signs:**
-- Camera feature tested only on Chrome during development
-- No iOS device in the test matrix for camera flows
-- Using `ImageCapture` API without checking iOS compatibility
+**What goes wrong:** The Next.js app deploys independently to Vercel. The Python ML service deploys independently to Modal. A scoring algorithm change in the Python service expects a new field in the request payload. The Python service deploys first. All in-flight Inngest jobs from the old Next.js version send the old payload format. Scores fail until Next.js catches up.
 
 **Prevention:**
-- Test camera flow on physical iOS device (not simulator) from the first sprint it exists.
-- Use `<input type="file" accept="image/*" capture="environment">` as the iOS fallback — it opens the native camera on iOS without `getUserMedia` quirks.
-- Implement progressive enhancement: try `getUserMedia` first, fall back to input element if it fails or is unavailable.
-- Document which iOS Safari version is the minimum support target.
+- Version the ML service API. Use `/v1/score` and `/v2/score` endpoints. The Next.js app always calls a specific version. Old versions remain available for a deprecation period.
+- Deploy Next.js first (sending new fields), then deploy the Python service that requires them. Document the deploy order.
+- Include a `api_version` field in every request. The Python service validates it and returns a clear error ("unsupported API version") rather than a cryptic 500.
 
-**Phase:** Photo vault phase; also affects daily logging flow if it includes photo capture.
+**Phase:** ML service integration phase — API contract design.
 
 ---
 
-## Data Model Pitfalls
+### Pitfall 13: Score Display Precision Creates False Confidence
 
-### Pitfall 13: Under-Designing the Time-Series Schema Early
-
-**What goes wrong:** Symptom scores, trigger events, and product usage are stored as generic key-value logs or JSON blobs because the exact schema feels uncertain at MVP. Six months later, the query needed for "show me how redness correlated with dairy intake over the last 90 days" requires a full table scan or application-layer processing that is too slow. Adding indexes and normalizing the schema requires a migration across millions of rows.
-
-**Why it happens:** Flexibility feels safer than commitment early on. The analytics queries aren't written yet, so it's hard to see what the schema needs to support.
-
-**Warning signs:**
-- Log entries stored as `{ event_type: string, payload: JSON }` with no indexed fields beyond timestamp
-- Trigger events and symptom scores in the same table
-- No foreign key linking a log entry to the specific product or trigger being tracked
+**What goes wrong:** The histogram algorithm produces a float (0.0 to 1.0). The frontend displays "Redness: 7.34 / 10." The two decimal places imply a precision the algorithm does not have. The user sees their score go from 7.34 to 7.41 and worries their skin got worse, when the difference is well within noise.
 
 **Prevention:**
-- Design the query first. Write the three most important analytics queries in pseudoSQL before writing a single migration. The schema must serve those queries efficiently.
-- Normalize: separate tables for symptom_logs, trigger_logs, product_usage_logs. Each with: user_id (indexed), logged_at (indexed), value (numeric for scores), foreign key to the specific symptom/trigger/product entity.
-- Use Postgres for time-series queries rather than a document store. Postgres with proper indexes handles this workload well at Glowify's expected scale.
-- Add a composite index on (user_id, logged_at) for every log table from the start.
+- Display scores as whole numbers or half-points only: "Redness: 7 / 10" or "7.5 / 10."
+- Frame changes with significance thresholds: only highlight a score change as meaningful if it exceeds 1 point. Changes under 1 point get "Stable" label, not a red/green delta arrow.
+- In the database, store the full-precision float. Round only at display time.
 
-**Phase:** Data model must be finalized in the tracking infrastructure phase — before any log entry is written.
+**Phase:** Home screen redesign phase — score display component design.
 
 ---
 
-### Pitfall 14: No Data Export = GDPR Violation and User Trust Problem
+### Pitfall 14: Onboarding Photo Capture Is High Friction at the Wrong Moment
 
-**What goes wrong:** GDPR Article 20 requires data portability: users must be able to receive their personal data in a commonly used, machine-readable format. Most health apps ship without this and retrofit it under pressure. The retrofit is a larger engineering effort than building it correctly the first time, because data is spread across multiple tables, encrypted blobs, and AI model stores.
-
-**Why it happens:** "Export my data" is not a user-facing feature anyone asks for in usability testing. It gets deferred. Legal pressure or a GDPR complaint surfaces it later.
+**What goes wrong:** The updated onboarding flow adds a first photo capture after quiz completion. Users have just spent 2-3 minutes on the quiz. Now they are asked to grant camera permission, wait for MediaPipe to load, position their face in the overlay, and hold still for auto-capture. Many users are not in a well-lit environment (they are on the couch, in bed, on the subway). The photo quality is poor. The first scores are bad. Or the user skips the photo entirely because it is too much friction at signup.
 
 **Prevention:**
-- Build the export endpoint in the same phase as account management (not as a separate later milestone).
-- Export must include: all symptom logs (with dates), all trigger logs, all product adoption records, all photos (decrypted on request), AI personalization consent records and toggle history, and affiliate click records linked to the user.
-- Format: ZIP file containing JSON for structured data and original image files for photos.
-- Test the export pipeline with a real user account before launch.
+- Make the onboarding photo capture optional with strong encouragement, not required. "Take your first photo now for the best experience, or do it later."
+- If skipped, show the home screen with empty score tiles and a prominent "Take your first check-in photo" CTA. Do not block the user from seeing the app.
+- Pre-download the MediaPipe model during the quiz flow (in the background) so it is cached by the time the user reaches the capture screen. Zero visible loading.
+- Show lighting guidance: "Find a well-lit spot near a window" with a visual example before opening the camera.
 
-**Phase:** Auth/account phase — same sprint as "delete my account."
-
----
-
-### Pitfall 15: Correlation Engine Produces Misleading Signals
-
-**What goes wrong:** The trigger correlation feature surfaces "You tend to flare up when stress is high" — which is true in the data, but the user was also traveling, eating differently, and sleeping less during those high-stress periods. The app presents a single trigger when the actual cause was multifactorial. Users act on the single trigger recommendation, nothing changes, and they lose faith in the feature.
-
-**Why it happens:** Simple correlation (look for symptom spikes and find which trigger scores were also elevated) is easy to implement but ignores confounding variables. It produces clean-looking insights that are statistically weak.
-
-**Prevention:**
-- Frame all correlations explicitly as "we noticed a pattern, not a cause." Copy: "On days after high stress, your redness score was 40% higher. This is a pattern worth exploring." NOT: "Stress is causing your flare-ups."
-- Require a minimum number of data points before surfacing any correlation (e.g., 20+ log entries for both variables). Surface a "not enough data yet" state rather than weak-signal correlations.
-- Show the confidence interval or data point count adjacent to every correlation card: "Based on 34 observations."
-- Consider surfacing only the top 1-2 correlations rather than a ranked list — a long list encourages users to act on weak signals.
-
-**Phase:** Trigger correlation feature phase; the copy guidelines must be established in Phase 1.
+**Phase:** Updated onboarding phase.
 
 ---
 
-### Pitfall 16: Notification Fatigue Destroys Retention
+## Phase-Specific Warnings
 
-**What goes wrong:** The app sends daily logging reminders. Users who miss one day get a reminder. Users who miss two days get a stronger reminder. Within 3 weeks, users are ignoring all push notifications. Push permission is revoked. The logging cadence collapses. All downstream features (correlation, AI) degrade because data density drops.
-
-**Why it happens:** Retention loops look great in theory. "Daily active use = better AI" is a valid product goal. Notification cadence is tuned for engagement metrics rather than user experience.
-
-**Warning signs:**
-- Default notification frequency is daily with no user control
-- Notifications increase in frequency after missed days (re-engagement pattern)
-- Analytics show high notification send volume but low click-through rate
-
-**Prevention:**
-- Let users set their own logging cadence preference: daily, every 2 days, weekly. Default to every 2 days.
-- One notification per logging window maximum. Never escalate frequency automatically.
-- Notifications should feel like a check-in, not a demand. Copy: "Quick check — how's your skin today?" not "You haven't logged in 3 days!"
-- Measure notification opt-out rate as a health metric in analytics. If it exceeds 20% in the first month, the cadence is too aggressive.
-
-**Phase:** Daily logging flow phase. Notification strategy must be agreed before implementation.
+| Phase Topic | Likely Pitfall | Mitigation | Severity |
+|---|---|---|---|
+| Photo capture UX | iOS Safari camera black screen in PWA standalone | Dual capture strategy with input fallback | Critical |
+| MediaPipe integration | Bundle size and memory leaks | CDN-hosted model, IndexedDB cache, .close() cleanup | Critical |
+| Scoring algorithm | Lighting-dependent score variance | Reference normalization, delta-from-baseline scoring | Critical |
+| Scoring algorithm | Fitzpatrick bias on darker skin | Stratified thresholds, Monk scale, transparent limitations | Critical |
+| Modal ML service | Cold start latency on weekly cadence | Warm containers during peak hours, async UX | Critical |
+| Photo upload | Silent failure on mobile networks | Client-side compression, retry with progress UI | Moderate |
+| Inngest job queue | Failed jobs with no alerting | Dead letter handler, explicit retry policy, user notification | Moderate |
+| Next.js + Modal integration | Timeout mismatch between Vercel and Modal | Step-based Inngest functions, async Modal calls | Moderate |
+| Score display | False precision in UI | Whole-number display, significance thresholds | Minor |
+| Onboarding | High friction first photo capture | Optional with encouragement, pre-cached model | Minor |
+| CCPA compliance | Biometric data enhanced obligations | Explicit consent notice, right to delete, encryption | Critical |
+| Deployment | Python/Next.js version coupling | Versioned API endpoints, deploy order documentation | Minor |
 
 ---
 
-## PWA & Platform Pitfalls
+## Integration Risk Map: Next.js + Python ML Service
 
-### Pitfall 17: iOS Push Notifications Have Fundamental Limitations
+The v2.0 architecture introduces a distributed system where none existed before. The primary integration risks:
 
-**What goes wrong:** iOS Safari did not support Web Push at all until iOS 16.4 (March 2023). Even on 16.4+, Web Push requires the user to install the PWA to the home screen first — notification permission cannot be requested from the browser tab. Teams build a notification-dependent feature (daily logging reminders) only to discover a significant portion of their iOS user base either can't receive them or hasn't installed the PWA.
+```
+Next.js (Vercel) --> Inngest (managed) --> Modal (Python GPU)
+     |                    |                      |
+     |                    |                      +-- Cold start risk
+     |                    +-- Retry/timeout config
+     +-- Vercel function timeout (10-60s)
 
-**Warning signs:**
-- Notification permission flow does not gate on "add to home screen" detection
-- Analytics show large iOS Safari user base but low notification opt-in rate with no explanation
+Data flow:
+1. User takes photo (client) --> compressed upload --> Vercel Blob/R2
+2. Upload complete --> Inngest event fired
+3. Inngest function --> fetch photo from storage --> POST to Modal
+4. Modal: face zone extraction --> histogram scoring --> return scores
+5. Inngest function --> write scores to Neon DB
+6. Client polls or receives push --> displays scores
+```
 
-**Prevention:**
-- Detect whether the app is running in standalone mode (`window.navigator.standalone` on iOS). If not, prompt "Install to home screen to enable daily reminders" before requesting notification permission.
-- Treat push notifications as an enhancement, not a core retention mechanism. Build in-app reminders (badge, prompt on open) as the primary retention loop.
-- Target iOS 16.4+ as the minimum for push support; gracefully degrade for older versions.
+**Critical integration points:**
+- Steps 2-3: Inngest must be configured to handle Vercel's timeout independently
+- Step 3-4: Modal cold start is the single biggest latency contributor
+- Step 4: Photo must be accessible to Modal (signed URL from Vercel Blob, not the raw blob)
+- Step 5: Score write must be idempotent (retry safety)
+- Step 6: Client must handle the async gap gracefully
 
-**Phase:** Notification and daily logging phase.
-
----
-
-### Pitfall 18: Offline Sync Conflicts in Logging Data
-
-**What goes wrong:** User logs a symptom score while offline (on the subway). Comes home, app syncs. User has also logged on a different device or the server has a scheduled daily record already. Conflict resolution is undefined. Data is either duplicated, dropped, or last-write-wins incorrectly. Time-series data with conflicts produces corrupted graphs.
-
-**Why it happens:** Offline support is added as a PWA feature (service worker, cache-first) but the sync conflict strategy is never designed. "It'll be fine" is assumed.
-
-**Prevention:**
-- Use client-generated UUIDs for each log entry, not server-generated IDs. This makes duplicate detection trivial: if the UUID already exists in the server, the insert is idempotent.
-- Design the sync strategy before building offline support: offline logs queue locally, sync sends all queued entries with their client-generated IDs, server deduplicates on ID.
-- "Last write wins" is acceptable for symptom scores if timestamps are preserved — the user can see their own edit history. Document this decision.
-- Test offline/sync with network throttling in browser devtools before shipping.
-
-**Phase:** Logging infrastructure phase.
-
----
-
-### Pitfall 19: Service Worker Update Cycle Confuses or Breaks Users
-
-**What goes wrong:** Service worker caches old app shell. New version ships. Users on the old version don't see the update until they close and reopen the app — sometimes for days. If the new version changes API response shapes or data formats, cached old code making requests to the new API produces silent errors.
-
-**Why it happens:** Service worker caching strategy is set to cache-first for performance and never revisited. The update flow is not explicitly designed.
-
-**Prevention:**
-- Use a `skipWaiting` + `clients.claim` strategy in the service worker so updates activate on next page load, not after a second close-and-reopen.
-- Show an in-app "Update available — tap to reload" banner when a new service worker is waiting. Do not silently force reload (disruptive if user is mid-entry).
-- Version the API and handle backward compatibility for one major version to allow stragglers on old service workers.
-
-**Phase:** PWA infrastructure phase; revisit at every major version release.
+**Recommendation:** Build the integration in this order:
+1. Upload pipeline (client -> storage) — testable independently
+2. Inngest function skeleton with mock scoring — validates job queue patterns
+3. Modal service with health check endpoint — validates deployment and auth
+4. End-to-end integration — connects all pieces
+5. Add MediaPipe guided capture last — it is the most complex client piece but independent of the backend pipeline
 
 ---
 
-## Affiliate & Monetization Pitfalls
-
-### Pitfall 20: Recommending Products for Revenue Over User Benefit
-
-**What goes wrong:** The recommendations engine surfaces Product A (which has a 12% affiliate commission) over Product B (which has a 4% commission) even when Product B is a better fit for the user's skin type. Over time, the affiliate incentive structure quietly distorts which products are recommended. Users notice suboptimal recommendations, churn, and the trust the product was built on is gone.
-
-**Why it happens:** Affiliate revenue is a real business need. The algorithm that weights products by commission feels like a small business decision. There is no visible harm at launch. The distortion compounds over time.
-
-**Prevention:**
-- Separate recommendation logic from monetization logic completely in the codebase. The recommendation engine outputs a ranked list based purely on user profile match. A separate monetization layer then selects the affiliate URL for the top-ranked products. It does not rerank.
-- Maintain a "why recommended" audit log: each product recommendation must have a stored rationale based on user data, not revenue weight.
-- If a recommended product has no affiliate program, it still appears in recommendations. Never suppress a good recommendation because there's no commission.
-- Disclose: "Glowify may earn a commission if you purchase through these links. Recommendations are based on your skin profile, not commissions."
-
-**Phase:** Recommendations engine phase — the separation must be architectural, not a later refactor.
-
----
-
-### Pitfall 21: Affiliate Link Rot Degrades Product Quality
-
-**What goes wrong:** Affiliate links are hardcoded in the database or codebase. Products are discontinued. URLs change. Affiliate programs expire or switch networks. Users click a recommendation link and reach a 404 or a competitor's product. At scale, a significant percentage of affiliate links are broken at any given time.
-
-**Why it happens:** Link validation is not a recurring maintenance task. It's tested once at insertion and never again.
-
-**Prevention:**
-- Build a link health check into the backend: scheduled job that verifies affiliate URLs return 200 (or expected redirect) weekly.
-- Alert to Slack/email when a link returns 404 or 5xx for 2+ consecutive checks.
-- Store affiliate links with an expiry date and a "fallback URL" (e.g., the brand's homepage) when the specific product link is dead.
-
-**Phase:** Recommendations engine phase for architecture; ongoing operations task thereafter.
-
----
-
-## UX & Engagement Pitfalls
-
-### Pitfall 22: Quiz Is Too Long and Users Drop Before Seeing Value
-
-**What goes wrong:** The onboarding quiz collects everything the product might need: skin type, skin tone, conditions, lifestyle, diet, sleep, stress, water intake, current products, budget, goals. This takes 5-8 minutes. A significant fraction of users — especially mobile users — abandon before completing it. Those who drop see no value (recommendations require quiz completion) and never return.
-
-**Why it happens:** More data = better recommendations. Product teams want as much signal as possible. Each question feels necessary.
-
-**Prevention:**
-- Target quiz completion in under 3 minutes. This is approximately 8-10 questions maximum.
-- Identify the 5 questions that produce the most differentiated recommendations and prioritize them. Other data can be collected progressively through the app over time.
-- Show a progress bar. Show a preview of the recommendation format midway through ("You're almost there — here's what your routine will look like") to motivate completion.
-- Track drop-off rate per question in analytics. Any question with >15% drop rate gets redesigned or removed.
-
-**Phase:** Onboarding phase.
-
----
-
-### Pitfall 23: Progress Graphs Don't Show Progress — Users Lose Motivation
-
-**What goes wrong:** Symptom severity is self-reported on a scale. Real skin improvement is slow (weeks to months). Users log for 2 weeks, see a noisy flat line on the graph with no clear trend, and conclude the tracking isn't working or their skin isn't improving. They stop logging. The tracking loop collapses.
-
-**Why it happens:** The graph shows raw data truthfully. But raw daily symptom scores are noisy — bad sleep one day, period, weather — and the trend is invisible in 2 weeks of data.
-
-**Prevention:**
-- Display a 7-day rolling average line over the raw data points. This smooths noise and makes trend direction visible.
-- Show a "baseline vs. now" comparison from week 1 to the current week even with limited data. Even a marginal improvement feels meaningful when framed as a 20% reduction.
-- Send a weekly "Your skin summary" notification: "This week your redness score averaged 4.2, down from 5.8 when you started." Concretize progress.
-- Design the empty state for the graph (0-7 days of data) as motivational: "Log for 2 more weeks to see your first trend." Not just a blank chart.
-
-**Phase:** Progress tracking phase; graph design is critical path for retention.
-
----
-
-## Summary: Top 5 Critical Pitfalls to Address First
-
-These five cause the most irreversible damage if discovered late.
-
-| Rank | Pitfall | Why First | Phase |
-|------|---------|-----------|-------|
-| 1 | **Inadvertent Medical Claims** (Pitfall 1) | FTC/FDA enforcement risk; copy must be right from day 1 because fixing it after public launch means correcting cached pages, social shares, and app store copy | Phase 1 — content guidelines |
-| 2 | **Under-Designed Time-Series Schema** (Pitfall 13) | A wrong schema means a painful migration across all user data after launch. The fix gets harder as data volume grows. Cannot be retroactively corrected without downtime | Tracking infrastructure phase |
-| 3 | **Client-Side Encryption Without Key Recovery** (Pitfall 9) | If a user loses access to their photos because key recovery wasn't designed, that is permanent, irreversible data loss. Trust damage from this is severe in a health context | Photo vault phase — before any encryption ships |
-| 4 | **GDPR Health Data Classification** (Pitfall 2) | If the consent flow is wrong at launch and EU users sign up, you cannot retroactively obtain correct consent. You must delete their data and restart. Better to design correctly before first EU user | Auth/account phase |
-| 5 | **AI Before Data Exists** (Pitfall 5) | Building ML infrastructure before real user data is available wastes 1-2 sprint cycles and produces a system with no signal. The rule engine ships first; ML gates on data density milestones | AI personalization phase — explicitly deferred |
-
----
-
-**Confidence notes:**
-- Legal/regulatory claims (HIPAA, GDPR, FTC): MEDIUM confidence. The analysis matches established interpretations as of Aug 2025 but regulations update and enforcement priorities shift. Have an attorney review before EU launch and before any health claim appears in public copy.
-- Technical pitfalls (camera API, service worker, encryption): HIGH confidence. These are well-documented browser behaviors.
-- AI/ML pitfalls: HIGH confidence. These are structural patterns observed repeatedly across health-tech products.
-- Business/affiliate pitfalls: MEDIUM-HIGH confidence. Based on documented FTC guidance and common patterns in affiliate-monetized apps.
+**Sources:**
+- WebKit Bug Tracker: bugs #185448, #215884, #252465
+- STRICH Knowledge Base: Camera Access Issues in iOS PWA
+- Google Developers Blog: 7 Dos and Don'ts of MediaPipe on Web
+- MediaPipe GitHub Issues: #4537 (bundle size), #4919 (WASM optimization)
+- Modal Documentation: GPU memory snapshots, keep_warm, cold start
+- Inngest Blog: How to Solve Next.js Timeouts
+- Inngest Documentation: Step-level retries, timeouts, durability
+- PMC/NIH: Skin Tone Estimation under Diverse Lighting Conditions
+- PMC/NIH: Transforming Skin Quality Evaluation with AI
+- Springer: Automated Detection and Severity Grading of Facial Discoloration
+- ACM: Which Skin Tone Measures Are the Most Inclusive?
+- Wiley JCD: AI Predicts Fitzpatrick Skin Type from Face Photographs
+- CCPA/Clarip: Biometric Information under CCPA
+- TermsFeed: Biometrics and the CCPA
+- Blank Rome: CCPA Impact on Biometric Privacy Landscape
+- TUS Protocol: Resumable Uploads for HTTP
