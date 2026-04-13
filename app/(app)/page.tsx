@@ -15,6 +15,11 @@ interface RoutineStep {
   productName: string;
   productCategory: string;
   instructions: string | null;
+  status: string;
+  pausedAt: string | null;
+  affiliateUrl: string | null;
+  affiliateExpiry: string | null;
+  affiliateFallbackUrl: string | null;
 }
 
 export default function HomePage() {
