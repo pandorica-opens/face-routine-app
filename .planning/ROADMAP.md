@@ -89,11 +89,11 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
-- [ ] 02-01-PLAN.md — Phase 2 foundation: Vitest setup, Zod quiz schemas, shadcn component installation, Dexie v2 migration, profile.userId unique constraint
-- [ ] 02-02-PLAN.md — Quiz UI: auth-guarded /quiz route, 8-step wizard with progress indicator, all step components (conditions, skin type, lifestyle, products), skip affordance
-- [ ] 02-03-PLAN.md — TDD recommendation engine: rule-based skin type + conditions to AM/PM routine mapping, midpoint preview component, clinical language compliance
-- [ ] 02-04-PLAN.md — Server Action wiring: quiz submission, profile upsert, routine generation + persistence, home page quiz CTA and routine data display
-- [ ] 02-05-PLAN.md — Routine display UI: AM/PM tabs, step cards, "Starting point" framing badge, wellness badge, end-to-end verification checkpoint
+- [x] 02-01-PLAN.md — Phase 2 foundation: Vitest setup, Zod quiz schemas, shadcn component installation, Dexie v2 migration, profile.userId unique constraint
+- [x] 02-02-PLAN.md — Quiz UI: auth-guarded /quiz route, 8-step wizard with progress indicator, all step components (conditions, skin type, lifestyle, products), skip affordance
+- [x] 02-03-PLAN.md — TDD recommendation engine: rule-based skin type + conditions to AM/PM routine mapping, midpoint preview component, clinical language compliance
+- [x] 02-04-PLAN.md — Server Action wiring: quiz submission, profile upsert, routine generation + persistence, home page quiz CTA and routine data display
+- [x] 02-05-PLAN.md — Routine display UI: AM/PM tabs, step cards, "Starting point" framing badge, wellness badge, end-to-end verification checkpoint
 **UI hint**: yes
 
 ---
@@ -109,15 +109,14 @@ Plans:
   4. Recommendation ranking is determined solely by profile match; the affiliate URL layer is applied after ranking without reordering results
   5. Each routine step's affiliate URL is stored in the database with an expiry date and fallback URL
   6. Product adoption events (introduced, continued, paused, removed) are recorded with timestamps for correlation use in Phase 6
-**Plans**: 6 plans
+**Plans**: 5 plans
 
 Plans:
-- [ ] 03-01: Routine step management Server Actions — editStep, addStep, removeStep (log removal date), pauseStep (log pause date); Drizzle mutations; sync to IndexedDB (REC-03, REC-04, REC-05, REC-06)
-- [ ] 03-02: Routine edit UI — inline edit affordance on step card; "Add step" flow; pause/remove with date-logged confirmation dialog; optimistic updates via TanStack Query
-- [ ] 03-03: Product adoption event schema — ProductAdoptionEvent table (step_id, event_type: introduced|continued|paused|removed, occurred_at); Drizzle migration; write events on step state changes
-- [ ] 03-04: Affiliate URL model — AffiliateURL table (routine_step_id, url, expires_at, fallback_url); Drizzle migration; monetization layer that selects affiliate URL for matched steps post-ranking (AFF-01, AFF-03, AFF-04)
-- [ ] 03-05: Affiliate disclosure UI — "Affiliate link" label component; rendered adjacent to link, above fold on step card; visible only when affiliate_url is present (REC-09, AFF-02); recommendation copy audit for clinical language
-- [ ] 03-06: Affiliate audit log — AuditLog table (step_id, profile_attributes_matched jsonb, selected_at); write on each routine generation to enable bias review (AFF-07 partial scaffold — full tracking in Phase 9)
+- [ ] 03-01-PLAN.md — Foundation: Drizzle schema extension (ProductAdoptionEvent table, routineStep status/pausedAt columns), TanStack Query + vaul + Radix dialog dependencies, QueryClientProvider wiring, Wave 0 test scaffolds
+- [ ] 03-02-PLAN.md — Server Actions: Zod validation schemas (editStep, addStep, stepId), five Server Actions (editStep, addStep, removeStep, pauseStep, resumeStep) with atomic ProductAdoptionEvent writes, ownership verification, retroactive introduced events
+- [ ] 03-03-PLAN.md — Routine edit UI: RoutineEditForm (inline edit), RoutineConfirmDialog (pause/remove), RoutineStepCard extension (swipe-to-reveal, inline edit expansion, paused state), RoutineAddSheet (bottom sheet), RoutineTabs "Add step" button
+- [ ] 03-04-PLAN.md — TanStack Query integration: useRoutineOffline migration to useQuery, useRoutineMutations hooks (optimistic updates, rollback toasts, Dexie cache sync), API route status filter, home page mutation wiring
+- [ ] 03-05-PLAN.md — Affiliate utilities + verification: resolveAffiliateUrl post-ranking utility, real affiliate tests, [BLOCKING] drizzle-kit push, human verification checkpoint for full routine management flow
 **UI hint**: yes
 
 ---
@@ -164,7 +163,7 @@ Plans:
 Plans:
 - [ ] 05-01: Graph data queries — Server Action to fetch SymptomLog time series per condition per user; 7-day rolling average calculation (server-side SQL window function or client-side); range filter (14d / 30d / 90d / all); cache result to IndexedDB for offline rendering (PROG-01, PROG-02, PROG-03, PROG-08)
 - [ ] 05-02: Symptom severity graph UI — shadcn/ui Line chart (Recharts); one chart per tracked condition; rolling average line overlay; range switcher; touch-friendly tap targets for data points; empty state component (PROG-05)
-- [ ] 05-03: Baseline vs. now card — calculate week-1 average and current-week average per condition; delta display with directional indicator; "Starting point: X → Now: Y" framing (PROG-04)
+- [ ] 05-03: Baseline vs. now card — calculate week-1 average and current-week average per condition; delta display with directional indicator; "Starting point: X -> Now: Y" framing (PROG-04)
 - [ ] 05-04: Calendar heatmap — month grid view; logged days highlighted; skipped days styled differently; tap day to see that day's log summary (PROG-07)
 - [ ] 05-05: Weekly in-app summary — server-side cron or Vercel cron job runs weekly per user; computes weekly average vs. baseline; creates an in-app notification record; displays in notification tray on next app open (PROG-06)
 - [ ] 05-06: Graph analytics — PostHog graph_viewed event with condition and range parameters; time_on_graph tracking as proxy for progress engagement (ANA-04)
@@ -202,7 +201,7 @@ Plans:
 **Requirements**: PHOTO-01, PHOTO-02, PHOTO-03, PHOTO-04, PHOTO-05, PHOTO-06, PHOTO-07, PHOTO-08, PHOTO-09, PHOTO-10, PHOTO-11, PHOTO-12, PHOTO-13, AUTH-11
 **Success Criteria** (what must be TRUE):
   1. User can capture a selfie using the device camera within the app (getUserMedia facingMode: user), with a fallback to file input for iOS Safari — EXIF metadata including GPS is stripped client-side before any data leaves the device
-  2. Photos are compressed client-side to under 300KB (targeting 800–1200px, 75% JPEG quality) before upload, and stored in Vercel Blob private storage (AES-256 at rest)
+  2. Photos are compressed client-side to under 300KB (targeting 800-1200px, 75% JPEG quality) before upload, and stored in Vercel Blob private storage (AES-256 at rest)
   3. On first photo upload, the user is shown a key recovery flow and must explicitly acknowledge it before the upload proceeds
   4. User can view their photo vault as a chronological gallery and view any two photos in a side-by-side before/after comparison
   5. User can delete any photo with immediate removal from both local cache and Vercel Blob storage
@@ -212,11 +211,11 @@ Plans:
 **Plans**: 9 plans
 
 Plans:
-- [ ] 07-01: Camera capture flow — getUserMedia({ video: { facingMode: 'user' } }); canvas.drawImage → Blob → ArrayBuffer; fallback to `<input type="file" accept="image/*" capture="user">` for iOS Safari (PHOTO-01, PHOTO-02)
-- [ ] 07-02: Client-side EXIF strip + compression — piexifjs or manual EXIF removal before any processing; canvas resize to 800–1200px; JPEG quality 75%; output under 300KB; verify GPS coordinates absent in output (PHOTO-03, PHOTO-04)
+- [ ] 07-01: Camera capture flow — getUserMedia({ video: { facingMode: 'user' } }); canvas.drawImage -> Blob -> ArrayBuffer; fallback to `<input type="file" accept="image/*" capture="user">` for iOS Safari (PHOTO-01, PHOTO-02)
+- [ ] 07-02: Client-side EXIF strip + compression — piexifjs or manual EXIF removal before any processing; canvas resize to 800-1200px; JPEG quality 75%; output under 300KB; verify GPS coordinates absent in output (PHOTO-03, PHOTO-04)
 - [ ] 07-03: Server-side encryption upload — upload compressed ArrayBuffer to Vercel Blob in private mode (AES-256 at rest); write PhotoEntry record to Neon; storage_ref stored; encrypted: true flag (PHOTO-05)
 - [ ] 07-04: Key recovery flow — one-time acknowledgment modal on first upload: "Save this recovery code — without it, your photos cannot be restored if you lose account access"; user must tap confirm to proceed; recovery code generated and displayed once (PHOTO-06)
-- [ ] 07-05: OPFS offline photo cache — write compressed photo to OPFS on capture; queue upload to Vercel Blob in pending_sync outbox; flush on connectivity return; storage quota check before each OPFS write (navigator.storage.estimate() > 80% → warn user) (PHOTO-10, PHOTO-11)
+- [ ] 07-05: OPFS offline photo cache — write compressed photo to OPFS on capture; queue upload to Vercel Blob in pending_sync outbox; flush on connectivity return; storage quota check before each OPFS write (navigator.storage.estimate() > 80% -> warn user) (PHOTO-10, PHOTO-11)
 - [ ] 07-06: Photo vault gallery UI — chronological grid of thumbnails; tap to full screen; metadata overlay (date captured, linked log entry if any) (PHOTO-07)
 - [ ] 07-07: Before/after comparison UI — two-photo picker from vault; side-by-side split view; swipe to compare gesture on mobile (PHOTO-08); single photo delete with Vercel Blob removal + IndexedDB cache clear + Neon record deletion (PHOTO-09)
 - [ ] 07-08: Photo-log linking + AI consent withdrawal — link a photo to same-day SymptomLog entry (PHOTO-12); confirm all features work without any photos (PHOTO-13); AI consent withdrawal UI in account settings: toggle off stops future batch jobs, does not delete log data (AUTH-11)
@@ -231,7 +230,7 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. User can opt in to AI personalization via a dedicated consent screen that accurately describes what the AI does — AI does not activate until the user has at least 4 weeks of logged data
   2. User sees an "AI learning progress" indicator showing weeks of data accumulated toward the first AI recommendation (e.g., "3 of 4 weeks of data collected")
-  3. A nightly batch job (Vercel cron) pulls opted-in users' symptom + trigger logs and correlation results, constructs a structured prompt, calls the LLM API via Vercel AI SDK, and produces a typed `{ changes: RoutineStepDelta[], rationale: string, confidence: 0–1 }` JSON delta — validated server-side before anything is persisted
+  3. A nightly batch job (Vercel cron) pulls opted-in users' symptom + trigger logs and correlation results, constructs a structured prompt, calls the LLM API via Vercel AI SDK, and produces a typed `{ changes: RoutineStepDelta[], rationale: string, confidence: 0-1 }` JSON delta — validated server-side before anything is persisted
   4. User receives a push notification when an AI routine update is ready; they see each suggested change with its plain-language rationale and confidence level before approving or rejecting — no change is ever applied silently
   5. Every AI recommendation displays its data observation count and confidence level ("Based on 34 log entries — moderate confidence") and uses "your data suggests a pattern" framing — never diagnostic language
   6. User can turn AI personalization off at any time; toggling off stops future batch jobs for that user but does not delete their log data
@@ -259,7 +258,7 @@ Plans:
 **Success Criteria** (what must be TRUE):
   1. Clicking an affiliate link fires a non-blocking analytics event before the link opens in a new tab; conversion events arrive via partner webhook and are stored separately from health data with no PII in the payload
   2. A backend job runs weekly to verify affiliate URLs return valid responses; an alert is triggered when a link returns 404 or 5xx for 2+ consecutive checks
-  3. The admin analytics dashboard shows: DAU/WAU, quiz funnel (start → completion → drop-off per question), log submission rate by cohort, AI opt-in and opt-out rate, and affiliate click-to-conversion rate
+  3. The admin analytics dashboard shows: DAU/WAU, quiz funnel (start -> completion -> drop-off per question), log submission rate by cohort, AI opt-in and opt-out rate, and affiliate click-to-conversion rate
   4. PostHog captures all required events: quiz funnel, routine view/edit/product click, log submission rate, graph view + time-on-graph, AI opt-in/out, photo upload/vault open, affiliate click, push notification opt-out
   5. User can request full account deletion; all of the following are deleted in the same request: account record, symptom logs, trigger logs, product logs, photo blobs in Vercel Blob, AI consent records, and user-linked analytics events — with cascade confirmed before the request completes
   6. User can request a data export and receive a ZIP file (JSON for all structured data + original image files) within 30 seconds
@@ -269,7 +268,7 @@ Plans:
 - [ ] 09-01: Affiliate click tracking — GET /api/track/[affiliateId] Route Handler (redirect + fire AffiliateEvent); non-blocking PostHog affiliate_link_clicked event; no PII in payload; open affiliate URL in new tab (AFF-05, ANA-07)
 - [ ] 09-02: Affiliate conversion webhook — POST /api/webhooks/affiliate Route Handler; partner webhook receives conversion signal; write AffiliateEvent (type: conversion) to Neon in separate schema from health data (AFF-05)
 - [ ] 09-03: Affiliate URL health check job — Vercel cron (weekly); fetch each active affiliate URL; record HTTP status; if 404 or 5xx for 2+ consecutive checks: write alert record + send admin notification (AFF-06); audit log rationale check (AFF-07)
-- [ ] 09-04: PostHog event wiring audit — confirm all ANA-01 through ANA-08 events are firing: quiz_started, quiz_step_N_completed, quiz_completed, routine_viewed, routine_edited, product_link_clicked, log_submitted, graph_viewed, ai_opted_in, ai_opted_out, photo_uploaded, photo_vault_opened, push_notification_opted_out (ANA-01–08)
+- [ ] 09-04: PostHog event wiring audit — confirm all ANA-01 through ANA-08 events are firing: quiz_started, quiz_step_N_completed, quiz_completed, routine_viewed, routine_edited, product_link_clicked, log_submitted, graph_viewed, ai_opted_in, ai_opted_out, photo_uploaded, photo_vault_opened, push_notification_opted_out (ANA-01-08)
 - [ ] 09-05: Admin analytics dashboard — server-rendered dashboard (admin-only route); PostHog query API or direct Neon aggregation for: DAU/WAU, quiz funnel, log submission rate by cohort (weekly retention), AI opt-in/out rate, affiliate click-to-conversion rate (ANA-09)
 - [ ] 09-06: Full account deletion — DELETE /api/account Server Action; cascade: Neon rows (user, profile, routine, routine_steps, symptom_logs, trigger_logs, product_adoption_events, photo_entries, consent_records, affiliate_events linked to user); Vercel Blob blob deletion for all user photos; PostHog user deletion API call; atomic transaction with cascade confirmation before response (AUTH-07, PRIV-03)
 - [ ] 09-07: GDPR data export — POST /api/export Server Action; query all user data tables; fetch photo blobs from Vercel Blob; package into ZIP (structured JSON files + image files); stream ZIP response; complete within 30 seconds; test with representative data volume (AUTH-08, PRIV-04)
@@ -279,15 +278,15 @@ Plans:
 
 ## Progress
 
-**Execution Order:** 1 → 2 → 3 → 4 → 5 → 6 → 7 (parallel with 5/6) → 8 → 9
+**Execution Order:** 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 (parallel with 5/6) -> 8 -> 9
 
 Note: Phase 7 (Photo Vault) depends on Phase 4 (logging infrastructure) but not on Phase 5 or 6. It can begin after Phase 4 completes and run in parallel with Phase 5 and 6 if needed.
 
 | Phase | Plans Complete | Status | Completed |
 |-------|----------------|--------|-----------|
 | 1. Foundation | 10/10 | Complete | - |
-| 2. Quiz & Onboarding | 0/5 | Planned | - |
-| 3. Routine & Product Catalog | 0/6 | Not started | - |
+| 2. Quiz & Onboarding | 5/5 | Complete | - |
+| 3. Routine & Product Catalog | 0/5 | Planned | - |
 | 4. Symptom & Trigger Logging | 0/8 | Not started | - |
 | 5. Progress Graphs | 0/6 | Not started | - |
 | 6. Trigger Correlation | 0/6 | Not started | - |
