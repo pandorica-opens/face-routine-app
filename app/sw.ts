@@ -52,11 +52,11 @@ self.addEventListener('notificationclick', (event: NotificationEvent) => {
   event.notification.close();
   const url = event.notification.data?.url ?? '/log';
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList: readonly WindowClient[]) => {
       for (const client of clientList) {
         if (client.url.includes(url) && 'focus' in client) return client.focus();
       }
-      return clients.openWindow(url);
+      return self.clients.openWindow(url);
     })
   );
 });
