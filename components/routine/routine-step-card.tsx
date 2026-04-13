@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import { RoutineEditForm } from './routine-edit-form';
 import { RoutineConfirmDialog } from './routine-confirm-dialog';
 import type { EditStepInput } from '@/lib/schemas/routine';
+import { resolveAffiliateUrl } from '@/lib/affiliate-utils';
 
 interface RoutineStep {
   id: string;
@@ -125,6 +126,12 @@ export function RoutineStepCard({
 
   const isPaused = step.status === 'paused';
 
+  const affiliate = resolveAffiliateUrl(
+    step.affiliateUrl,
+    step.affiliateExpiry,
+    step.affiliateFallbackUrl
+  );
+
   return (
     <div className="relative overflow-hidden rounded-lg">
       {/* Swipe-reveal action buttons — absolutely positioned behind the card */}
@@ -200,10 +207,17 @@ export function RoutineStepCard({
             ) : (
               <p className="text-xs text-muted-foreground capitalize">{step.productCategory}</p>
             )}
-            {step.affiliateUrl && (
-              <Badge variant="outline" className="text-xs text-muted-foreground">
-                Affiliate link — we may earn a commission
-              </Badge>
+            {affiliate.isAffiliate && (
+              <a
+                href={affiliate.url!}
+                target="_blank"
+                rel="noopener noreferrer sponsored"
+                className="inline-block"
+              >
+                <Badge variant="outline" className="text-xs text-muted-foreground border-border font-normal">
+                  Affiliate link — we may earn a commission
+                </Badge>
+              </a>
             )}
             {step.instructions && !isEditing && (
               <p className="text-sm text-muted-foreground mt-2 leading-relaxed">
