@@ -1,7 +1,7 @@
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { routine, routineStep } from '@/lib/schema';
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, asc, ne } from 'drizzle-orm';
 import { NextRequest, NextResponse } from 'next/server';
 import { headers } from 'next/headers';
 
@@ -35,7 +35,10 @@ export async function GET(
     steps = await db
       .select()
       .from(routineStep)
-      .where(eq(routineStep.routineId, userRoutine.id))
+      .where(and(
+        eq(routineStep.routineId, userRoutine.id),
+        ne(routineStep.status, 'removed')
+      ))
       .orderBy(asc(routineStep.order));
   }
 
