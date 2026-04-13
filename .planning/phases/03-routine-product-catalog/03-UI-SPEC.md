@@ -45,8 +45,9 @@ Exceptions:
 - Touch targets for swipe-revealed action buttons (pause, remove): minimum 44px height (iOS HIG compliance)
 - Step number badge: 28px diameter (h-7 w-7) — preserves existing pattern from `RoutineStepCard`
 - Bottom sheet drag handle area: 44px tap target height
+- `gap-3` (12px) between step card internal elements — inherited from existing `RoutineStepCard` implementation. Justified: changing this gap would require refactoring a stable, tested component with no visual benefit. New components use gap-4 (16px) per scale.
 
-Source: Existing `RoutineStepCard` uses `p-4` (16px), `gap-3` (12px — nearest 4-point: acceptable as Tailwind gap-3). New components follow the 8-point scale strictly.
+Source: Existing `RoutineStepCard` uses `p-4` (16px), `gap-3` (12px). The `gap-3` exception is formally declared above. New components follow the 8-point scale strictly.
 
 ---
 
@@ -57,13 +58,13 @@ Source: Existing `RoutineStepCard` uses `p-4` (16px), `gap-3` (12px — nearest 
 | Body | 14px (text-sm) | 400 (regular) | 1.5 (leading-relaxed) |
 | Label | 12px (text-xs) | 400 (regular) | 1.4 (leading-snug) |
 | Heading | 20px (text-xl) | 600 (semibold) | 1.2 (leading-tight) |
-| Display | 16px (text-base) | 500 (medium) | 1.5 |
+| Display | 16px (text-base) | 600 (semibold) | 1.5 |
 
 Notes:
-- Only 2 weights are used: 400 (regular) and 600 (semibold). The 500 (medium) role above uses `font-medium` (500) only for step card product names to differentiate from body copy — this follows the existing `RoutineStepCard` pattern (`text-sm font-medium`).
+- Only 2 weights are used: 400 (regular) and 600 (semibold). No other weights are permitted.
+- Display (16px semibold) is used for step card product names and confirmation dialog titles. The previous `font-medium` (500) pattern from `RoutineStepCard` is superseded — new and updated usage uses semibold (600) for this role.
 - Heading (20px semibold) maps to "Your routine" h1 in `RoutineTabs` — already established pattern.
 - All new form labels, badge text, and confirmation dialog body use `text-sm` (14px) at weight 400.
-- Confirmation dialog title uses `text-base` (16px) at weight 600 (semibold).
 
 Source: Existing `RoutineStepCard` and `RoutineTabs` components; pre-populated from codebase.
 
@@ -76,7 +77,7 @@ Source: Existing `RoutineStepCard` and `RoutineTabs` components; pre-populated f
 | Dominant (60%) | `oklch(98% 0.008 60)` — `bg-background` | Page background, routine list area |
 | Secondary (30%) | `oklch(93% 0.015 60)` — `bg-card` | Step cards, bottom sheet background, confirmation dialog |
 | Accent (10%) | `oklch(57% 0.12 42)` — `text-primary` / `bg-primary` | Step number badge fill, "Add step" button (primary variant), active tab indicator |
-| Destructive | `oklch(47% 0.14 25)` — `bg-destructive` | Remove step action button in swipe-reveal; "Remove" button in confirmation dialog |
+| Destructive | `oklch(47% 0.14 25)` — `bg-destructive` | Remove step action button in swipe-reveal; "Remove step" button in confirmation dialog |
 
 Accent reserved for:
 1. Step number badge fill (`bg-primary/10` background, `text-primary` numeral)
@@ -92,6 +93,12 @@ Additional semantic tokens in use:
 - Muted foreground: `oklch(44% 0.025 55)` — used for product category label, instructions copy, badge secondary text
 
 Source: `app/globals.css` CSS variables — pre-populated from codebase.
+
+---
+
+## Focal Point
+
+Primary screen (routine list): The step number badge (accent-colored circle) anchors the left edge of each card. It is the primary focal point in the routine list — it establishes scan order, distinguishes steps from one another, and draws the eye before product name or category.
 
 ---
 
@@ -124,7 +131,7 @@ Source: CONTEXT.md decisions D-01 through D-14; RESEARCH.md standard stack.
 ## Interaction Contract
 
 ### Step Card — Default State
-- Card renders with step number badge, product name (text-sm font-medium), category (text-xs muted), instructions (text-sm muted, optional).
+- Card renders with step number badge, product name (text-base font-semibold), category (text-xs muted), instructions (text-sm muted, optional).
 - If `affiliateUrl` is non-null: render affiliate disclosure badge immediately below product name, above instructions. Badge uses `variant="outline"` with `text-xs` and muted color. No badge rendered when `affiliateUrl` is null.
 - Tap on card body opens inline edit expansion (D-01).
 
@@ -137,7 +144,7 @@ Source: CONTEXT.md decisions D-01 through D-14; RESEARCH.md standard stack.
 ### Step Card — Inline Edit State (D-01)
 - Tapping card body expands a form below the card header (product name, category, instructions fields).
 - Form uses existing `Input` and `Label` components at `text-sm`.
-- Save button (primary) and Cancel button (ghost) at bottom of expansion.
+- Save button (primary, label: "Save changes") and dismiss button (ghost, label: "Discard changes") at bottom of expansion.
 - Expansion uses CSS transition (`transition-all duration-200`) — no layout shift above the card.
 
 ### Add Step — Bottom Sheet (D-03)
@@ -153,13 +160,13 @@ Source: CONTEXT.md decisions D-01 through D-14; RESEARCH.md standard stack.
 - Tap "Pause" in swipe-reveal → Dialog opens (non-destructive pattern).
 - Dialog title: "Pause this step?" (16px semibold).
 - Dialog body: "This step will be paused and today's date will be logged." (14px regular).
-- Two buttons: "Cancel" (ghost) and "Pause step" (secondary/muted, NOT destructive color).
+- Two buttons: "Keep step" (ghost) and "Pause step" (secondary/muted, NOT destructive color).
 
 ### Remove Confirmation (D-04)
 - Tap "Remove" in swipe-reveal → AlertDialog opens (destructive pattern).
 - Dialog title: "Remove this step?" (16px semibold).
 - Dialog body: "This step will be removed and today's date will be logged. This cannot be undone." (14px regular).
-- Two buttons: "Cancel" (ghost) and "Remove step" (destructive variant, red).
+- Two buttons: "Don't remove" (ghost) and "Remove step" (destructive variant, red).
 
 ### Optimistic Update Behavior (D-05)
 - All mutations update the UI instantly before server responds.
@@ -194,6 +201,7 @@ Source: CONTEXT.md D-10, D-11, D-12; REQUIREMENTS.md REC-09, AFF-02, AFF-04.
 |---------|------|
 | Primary CTA — add step | "Add step" |
 | Primary CTA — save edit | "Save changes" |
+| Dismiss CTA — inline edit | "Discard changes" |
 | Bottom sheet heading (AM) | "Add morning step" |
 | Bottom sheet heading (PM) | "Add evening step" |
 | "Add step" button label | "+ Add step" |
@@ -201,16 +209,17 @@ Source: CONTEXT.md D-10, D-11, D-12; REQUIREMENTS.md REC-09, AFF-02, AFF-04.
 | Pause confirmation title | "Pause this step?" |
 | Pause confirmation body | "This step will be paused and today's date will be logged." |
 | Pause confirmation CTA | "Pause step" |
+| Pause confirmation dismiss | "Keep step" |
 | Remove confirmation title | "Remove this step?" |
 | Remove confirmation body | "This step will be removed and today's date will be logged. This cannot be undone." |
 | Remove confirmation CTA | "Remove step" |
+| Remove confirmation dismiss | "Don't remove" |
 | Resume CTA (paused step) | "Resume step" |
 | Paused step label | "Paused" |
 | Empty state heading (no steps) | "No steps yet" |
 | Empty state body | "Tap '+ Add step' to build your routine." |
 | Offline rollback toast | "Change not saved — check your connection and try again." |
 | Server error toast | "Something went wrong. Please try again." |
-| Cancel button (all dialogs) | "Cancel" |
 
 Copy rules (from REC-11, carried forward from Phase 2):
 - No clinical language: "treats," "cures," "clinically proven," "diagnoses" are prohibited in all copy.
