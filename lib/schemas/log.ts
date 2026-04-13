@@ -79,6 +79,8 @@ export const editLogSchema = z.object({
 export type SymptomEntry = z.infer<typeof symptomEntrySchema>;
 export type TriggerEntry = z.infer<typeof triggerEntrySchema>;
 export type SubmitLogInput = z.infer<typeof submitLogSchema>;
+/** Alias for SubmitLogInput — used by log form components */
+export type SubmitLogData = SubmitLogInput;
 export type EditLogInput = z.infer<typeof editLogSchema>;
 export type BodyRegion = z.infer<typeof bodyRegionEnum>;
 export type TriggerType = z.infer<typeof triggerTypeEnum>;
