@@ -15,13 +15,9 @@ export default async function LogPage() {
     redirect('/auth/sign-in');
   }
 
-<<<<<<< HEAD
   const userId = session.user.id;
 
-  // Fetch user's profile to get conditionTags
-=======
   // Fetch user's profile to get conditionTags and notificationCadence
->>>>>>> 09ce553 (feat(04-06): notification permission prompt, cadence picker, log page wiring)
   const userProfile = await db
     .select({
       conditionTags: profile.conditionTags,
@@ -57,17 +53,17 @@ export default async function LogPage() {
 
   return (
     <main className="w-full max-w-lg mx-auto">
-<<<<<<< HEAD
-      <LogPageClient conditions={conditionTags} routineSteps={activeRoutineSteps} />
-=======
       {/* Shows only when push permission not yet granted — explicit user action only (D-15) */}
       <NotificationPermissionPrompt />
 
-      <LogPageClient conditions={conditionTags} />
+      <LogPageClient
+        userId={userId}
+        conditions={conditionTags}
+        routineSteps={activeRoutineSteps}
+      />
 
       {/* Shows only when push permission is granted — allows cadence preference update */}
       <NotificationCadencePicker currentCadence={notificationCadence} />
->>>>>>> 09ce553 (feat(04-06): notification permission prompt, cadence picker, log page wiring)
     </main>
   );
 }
