@@ -112,11 +112,11 @@ Plans:
 **Plans**: 5 plans
 
 Plans:
-- [ ] 03-01-PLAN.md — Foundation: Drizzle schema extension (ProductAdoptionEvent table, routineStep status/pausedAt columns), TanStack Query + vaul + Radix dialog dependencies, QueryClientProvider wiring, Wave 0 test scaffolds
-- [ ] 03-02-PLAN.md — Server Actions: Zod validation schemas (editStep, addStep, stepId), five Server Actions (editStep, addStep, removeStep, pauseStep, resumeStep) with atomic ProductAdoptionEvent writes, ownership verification, retroactive introduced events
-- [ ] 03-03-PLAN.md — Routine edit UI: RoutineEditForm (inline edit), RoutineConfirmDialog (pause/remove), RoutineStepCard extension (swipe-to-reveal, inline edit expansion, paused state), RoutineAddSheet (bottom sheet), RoutineTabs "Add step" button
-- [ ] 03-04-PLAN.md — TanStack Query integration: useRoutineOffline migration to useQuery, useRoutineMutations hooks (optimistic updates, rollback toasts, Dexie cache sync), API route status filter, home page mutation wiring
-- [ ] 03-05-PLAN.md — Affiliate utilities + verification: resolveAffiliateUrl post-ranking utility, real affiliate tests, [BLOCKING] drizzle-kit push, human verification checkpoint for full routine management flow
+- [x] 03-01-PLAN.md — Foundation: Drizzle schema extension (ProductAdoptionEvent table, routineStep status/pausedAt columns), TanStack Query + vaul + Radix dialog dependencies, QueryClientProvider wiring, Wave 0 test scaffolds
+- [x] 03-02-PLAN.md — Server Actions: Zod validation schemas (editStep, addStep, stepId), five Server Actions (editStep, addStep, removeStep, pauseStep, resumeStep) with atomic ProductAdoptionEvent writes, ownership verification, retroactive introduced events
+- [x] 03-03-PLAN.md — Routine edit UI: RoutineEditForm (inline edit), RoutineConfirmDialog (pause/remove), RoutineStepCard extension (swipe-to-reveal, inline edit expansion, paused state), RoutineAddSheet (bottom sheet), RoutineTabs "Add step" button
+- [x] 03-04-PLAN.md — TanStack Query integration: useRoutineOffline migration to useQuery, useRoutineMutations hooks (optimistic updates, rollback toasts, Dexie cache sync), API route status filter, home page mutation wiring
+- [x] 03-05-PLAN.md — Affiliate utilities + verification: resolveAffiliateUrl post-ranking utility, real affiliate tests, [BLOCKING] drizzle-kit push, human verification checkpoint for full routine management flow
 **UI hint**: yes
 
 ---
