@@ -2,6 +2,7 @@
 import { Sparkles } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useRoutineOffline } from '@/lib/hooks/use-routine-offline';
+import { useRoutineMutations } from '@/lib/hooks/use-routine-mutations';
 import { useSession } from '@/lib/auth-client';
 import { useEffect } from 'react';
 import { analytics } from '@/lib/analytics';
@@ -26,6 +27,7 @@ export default function HomePage() {
   const { data: session } = useSession();
   const userId = session?.user?.id ?? '';
   const { data, isLoading, source } = useRoutineOffline(userId);
+  const mutations = useRoutineMutations(userId);
 
   useEffect(() => {
     if (data?.steps && data.steps.length > 0) {
@@ -75,7 +77,14 @@ export default function HomePage() {
           Showing cached routine — reconnect to update
         </div>
       )}
-      <RoutineTabs steps={data.steps as RoutineStep[]} />
+      <RoutineTabs
+          steps={data.steps as RoutineStep[]}
+          onEdit={(values) => mutations.editMutation.mutate(values)}
+          onAdd={(values) => mutations.addMutation.mutate(values)}
+          onPause={(stepId) => mutations.pauseMutation.mutate({ stepId })}
+          onRemove={(stepId) => mutations.removeMutation.mutate({ stepId })}
+          onResume={(stepId) => mutations.resumeMutation.mutate({ stepId })}
+        />
     </div>
   );
 }
