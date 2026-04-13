@@ -3,13 +3,145 @@
 import { auth } from '@/lib/auth';
 import { db } from '@/lib/db';
 import { symptomLog, triggerLog } from '@/lib/schema';
-import { eq, and } from 'drizzle-orm';
+import { eq, and, desc, sql } from 'drizzle-orm';
 import { headers } from 'next/headers';
 import { z } from 'zod';
 import {
   submitLogSchema,
   editLogSchema,
 } from '@/lib/schemas/log';
+
+// ── Types ──────────────────────────────────────────────────────────────
+
+export interface SymptomRecord {
+  id: string;
+  condition: string;
+  severity: number;
+  bodyRegion: string | null;
+}
+
+export interface TriggerRecord {
+  id: string;
+  triggerType: string;
+  triggerValue: string;
+  quantity: string | null;
+}
+
+export interface LogEntry {
+  loggedAt: string;
+  symptoms: SymptomRecord[];
+  triggers: TriggerRecord[];
+  notes: string | null;
+}
+
+export interface GetLogHistoryResult {
+  entries: LogEntry[];
+  hasMore: boolean;
+}
+
+const PAGE_SIZE = 10;
+
+/**
+ * Fetch paginated log history for the authenticated user.
+ * Groups symptomLog + triggerLog entries by loggedAt timestamp.
+ * Paginated with fixed pageSize=10 to prevent unbounded queries (T-04-12).
+ * Auth check ensures userId is always from session (T-04-11).
+ */
+export async function getLogHistory(
+  page: number
+): Promise<GetLogHistoryResult | { error: string }> {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user?.id) {
+    return { error: 'Not authenticated' };
+  }
+
+  const userId = session.user.id;
+  const offset = page * PAGE_SIZE;
+
+  // Fetch distinct loggedAt timestamps for this user (ordered DESC)
+  // Using a subquery to get the paginated set of distinct dates
+  const distinctDates = await db
+    .selectDistinct({ loggedAt: symptomLog.loggedAt })
+    .from(symptomLog)
+    .where(eq(symptomLog.userId, userId))
+    .orderBy(desc(symptomLog.loggedAt))
+    .limit(PAGE_SIZE + 1)
+    .offset(offset);
+
+  const hasMore = distinctDates.length > PAGE_SIZE;
+  const pageDates = distinctDates.slice(0, PAGE_SIZE);
+
+  if (pageDates.length === 0) {
+    return { entries: [], hasMore: false };
+  }
+
+  const dateValues = pageDates.map((d) => d.loggedAt);
+
+  // Fetch all symptom rows for these dates
+  const symptoms = await db
+    .select()
+    .from(symptomLog)
+    .where(
+      and(
+        eq(symptomLog.userId, userId),
+        sql`${symptomLog.loggedAt} = ANY(ARRAY[${sql.join(dateValues.map((d) => sql`${d}::timestamptz`), sql`, `)}]::timestamptz[])`
+      )
+    );
+
+  // Fetch all trigger rows for these dates
+  const triggers = await db
+    .select()
+    .from(triggerLog)
+    .where(
+      and(
+        eq(triggerLog.userId, userId),
+        sql`${triggerLog.loggedAt} = ANY(ARRAY[${sql.join(dateValues.map((d) => sql`${d}::timestamptz`), sql`, `)}]::timestamptz[])`
+      )
+    );
+
+  // Group by loggedAt
+  const entriesMap = new Map<string, LogEntry>();
+
+  for (const date of pageDates) {
+    const key = date.loggedAt.toISOString();
+    entriesMap.set(key, { loggedAt: key, symptoms: [], triggers: [], notes: null });
+  }
+
+  for (const s of symptoms) {
+    const key = s.loggedAt.toISOString();
+    const entry = entriesMap.get(key);
+    if (entry) {
+      entry.symptoms.push({
+        id: s.id,
+        condition: s.condition,
+        severity: s.severity,
+        bodyRegion: s.bodyRegion ?? null,
+      });
+      // notes is per symptom row — use first non-null
+      if (!entry.notes && s.notes) {
+        entry.notes = s.notes;
+      }
+    }
+  }
+
+  for (const t of triggers) {
+    const key = t.loggedAt.toISOString();
+    const entry = entriesMap.get(key);
+    if (entry) {
+      entry.triggers.push({
+        id: t.id,
+        triggerType: t.triggerType,
+        triggerValue: t.triggerValue,
+        quantity: t.quantity ?? null,
+      });
+    }
+  }
+
+  // Return in sorted order (same as pageDates order — DESC)
+  const entries: LogEntry[] = pageDates.map((d) => entriesMap.get(d.loggedAt.toISOString())!);
+
+  return { entries, hasMore };
+}
 
 // Structured result type — same pattern as StepResult in lib/actions/routine.ts
 type LogResult =
