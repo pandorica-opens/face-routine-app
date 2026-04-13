@@ -135,12 +135,12 @@ Plans:
 **Plans**: 7 plans
 
 Plans:
-- [ ] 04-01-PLAN.md — Foundation: Zod validation schemas, Drizzle schema extensions (pushSubscription table, notificationCadence on profile), Dexie v3 upgrade with pendingSyncLogs store, Wave 0 test scaffolds (LOG-01, LOG-02, LOG-09)
-- [ ] 04-02-PLAN.md — Symptom log form UI: severity sliders per condition, body region selector, date picker, notes field, submit button (LOG-01, LOG-02, LOG-03, LOG-04, LOG-07)
-- [ ] 04-03-PLAN.md — Lifestyle accordion and product trigger selector: sleep, stress, diet, environment inputs; routine step badge toggles (LOG-05, LOG-06)
-- [ ] 04-04-PLAN.md — Offline sync pipeline: Server Actions (submitLog, editLog, deleteLog), useLogSync hook, useLogMutations hook, POST /api/log batch sync route (LOG-08, LOG-09)
-- [ ] 04-05-PLAN.md — Log history: paginated list, expandable cards, edit dialog, delete confirmation, page wiring (LOG-13)
-- [ ] 04-06-PLAN.md — Push notifications: SW push handler, VAPID subscription, Vercel cron dispatch, cadence picker, permission prompt (LOG-10, LOG-11, LOG-12)
+- [x] 04-01-PLAN.md — Foundation: Zod validation schemas, Drizzle schema extensions (pushSubscription table, notificationCadence on profile), Dexie v3 upgrade with pendingSyncLogs store, Wave 0 test scaffolds (LOG-01, LOG-02, LOG-09)
+- [x] 04-02-PLAN.md — Symptom log form UI: severity sliders per condition, body region selector, date picker, notes field, submit button (LOG-01, LOG-02, LOG-03, LOG-04, LOG-07)
+- [x] 04-03-PLAN.md — Lifestyle accordion and product trigger selector: sleep, stress, diet, environment inputs; routine step badge toggles (LOG-05, LOG-06)
+- [x] 04-04-PLAN.md — Offline sync pipeline: Server Actions (submitLog, editLog, deleteLog), useLogSync hook, useLogMutations hook, POST /api/log batch sync route (LOG-08, LOG-09)
+- [x] 04-05-PLAN.md — Log history: paginated list, expandable cards, edit dialog, delete confirmation, page wiring (LOG-13)
+- [x] 04-06-PLAN.md — Push notifications: SW push handler, VAPID subscription, Vercel cron dispatch, cadence picker, permission prompt (LOG-10, LOG-11, LOG-12)
 - [ ] 04-07-PLAN.md — Analytics events, schema push, end-to-end verification checkpoint (LOG-14, ANA-08)
 **UI hint**: yes
 
