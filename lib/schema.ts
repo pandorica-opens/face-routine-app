@@ -38,6 +38,8 @@ export const profile = pgTable(
     skinType: text('skin_type'), // 'oily' | 'dry' | 'combination' | 'sensitive' | 'normal'
     conditionTags: text('condition_tags').array(),
     answers: jsonb('answers'), // full quiz response blob
+    notificationCadence: text('notification_cadence').default('daily'), // 'daily' | 'every_2_days' | 'weekly' | 'off'
+    lastNotifiedAt: timestamp('last_notified_at', { withTimezone: true }), // when last push was sent
     ...timestamps,
   },
   (t) => [
@@ -190,5 +192,25 @@ export const consentRecord = pgTable(
   },
   (t) => [
     index('consent_record_user_type_idx').on(t.userId, t.consentType),
+  ]
+);
+
+// ── PushSubscription ───────────────────────────────────────────
+// Stores Web Push API subscription data per user device.
+export const pushSubscription = pgTable(
+  'push_subscription',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull().unique(),
+    p256dh: text('p256dh').notNull(),
+    auth: text('auth').notNull(),
+    expirationTime: timestamp('expiration_time', { withTimezone: true }),
+    ...timestamps,
+  },
+  (t) => [
+    index('push_sub_user_idx').on(t.userId),
   ]
 );
