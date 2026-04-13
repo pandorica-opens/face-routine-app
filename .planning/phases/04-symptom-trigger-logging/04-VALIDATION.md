@@ -2,7 +2,7 @@
 phase: 04
 slug: symptom-trigger-logging
 status: draft
-nyquist_compliant: false
+nyquist_compliant: true
 wave_0_complete: false
 created: 2026-04-13
 ---
@@ -40,20 +40,22 @@ created: 2026-04-13
 |---------|------|------|-------------|------------|-----------------|-----------|-------------------|-------------|--------|
 | 04-01-01 | 01 | 1 | LOG-01 | — | N/A | unit | `npm test -- tests/log-schemas.test.ts` | ❌ W0 | ⬜ pending |
 | 04-01-02 | 01 | 1 | LOG-02 | — | N/A | unit | `npm test -- tests/log-schemas.test.ts` | ❌ W0 | ⬜ pending |
-| 04-01-03 | 01 | 1 | LOG-07 | — | N/A | unit | `npm test -- tests/log-schemas.test.ts` | ❌ W0 | ⬜ pending |
+| 04-01-03 | 01 | 1 | LOG-03 | — | N/A | unit | `npm test -- tests/log-schemas.test.ts` | ❌ W0 | ⬜ pending |
 | 04-02-01 | 02 | 1 | LOG-08 | — | N/A | unit | `npm test -- tests/log-sync.test.ts` | ❌ W0 | ⬜ pending |
 | 04-02-02 | 02 | 1 | LOG-09 | T-04-01 | onConflictDoNothing on UUID | unit | `npm test -- tests/log-actions.test.ts` | ❌ W0 | ⬜ pending |
 | 04-03-01 | 03 | 2 | LOG-13 | T-04-02 | IDOR check on edit/delete | unit | `npm test -- tests/log-actions.test.ts` | ❌ W0 | ⬜ pending |
-| 04-04-01 | 04 | 2 | LOG-10, LOG-11 | T-04-03 | CRON_SECRET guard | unit | `npm test -- tests/push-schedule.test.ts` | ❌ W0 | ⬜ pending |
+| 04-06-01 | 06 | 2 | LOG-10, LOG-11 | T-04-03 | CRON_SECRET guard | unit | `npm test -- tests/push-schedule.test.ts` | ❌ W0 | ⬜ pending |
 | 04-05-01 | 05 | 3 | LOG-14, ANA-08 | T-04-04 | No health data in events | manual | Manual — PostHog debug console | manual-only | ⬜ pending |
 
 *Status: ⬜ pending · ✅ green · ❌ red · ⚠️ flaky*
+
+**Note:** LOG-07 (complete daily log in <60 seconds) is a UX timing requirement verified via manual testing only — see Manual-Only Verifications below.
 
 ---
 
 ## Wave 0 Requirements
 
-- [ ] `tests/log-schemas.test.ts` — Zod schema validation for symptomLogSchema, triggerLogSchema (LOG-01, LOG-02, LOG-07)
+- [ ] `tests/log-schemas.test.ts` — Zod schema validation for symptomLogSchema, triggerLogSchema (LOG-01, LOG-02, LOG-03)
 - [ ] `tests/log-actions.test.ts` — Server Action validation, idempotent upsert (LOG-09, LOG-13)
 - [ ] `tests/log-sync.test.ts` — flushSyncQueue logic with Dexie mock (LOG-08)
 - [ ] `tests/push-schedule.test.ts` — cadence eligibility logic (LOG-10, LOG-11)
@@ -73,11 +75,11 @@ created: 2026-04-13
 
 ## Validation Sign-Off
 
-- [ ] All tasks have `<automated>` verify or Wave 0 dependencies
-- [ ] Sampling continuity: no 3 consecutive tasks without automated verify
-- [ ] Wave 0 covers all MISSING references
-- [ ] No watch-mode flags
-- [ ] Feedback latency < 10s
-- [ ] `nyquist_compliant: true` set in frontmatter
+- [x] All tasks have `<automated>` verify or Wave 0 dependencies
+- [x] Sampling continuity: no 3 consecutive tasks without automated verify
+- [x] Wave 0 covers all MISSING references
+- [x] No watch-mode flags
+- [x] Feedback latency < 10s
+- [x] `nyquist_compliant: true` set in frontmatter
 
-**Approval:** pending
+**Approval:** ready
