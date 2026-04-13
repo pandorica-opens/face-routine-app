@@ -49,10 +49,12 @@ Exceptions:
 
 ## Typography
 
+Two weights only: 400 (font-normal) for body and caption; 600 (font-semibold) for labels and headings.
+
 | Role | Size | Weight | Line Height | Usage |
 |------|------|--------|-------------|-------|
 | Body | 16px (text-base) | 400 (font-normal) | 1.5 | Log form field values, accordion body, free-text notes, list item detail copy |
-| Label | 14px (text-sm) | 500 (font-medium) | 1.4 | Form labels, slider range labels (1, 10), body region chips, trigger status badges |
+| Label | 14px (text-sm) | 600 (font-semibold) | 1.4 | Form labels, slider range labels (1, 10), body region chips, trigger status badges |
 | Heading | 20px (text-xl) | 600 (font-semibold) | 1.2 | Page section heading ("Today's Log", "Past Entries") |
 | Caption | 12px (text-xs) | 400 (font-normal) | 1.3 | Muted helper text under sliders, offline sync count, pagination "Showing N entries" |
 
@@ -86,6 +88,12 @@ Semantic extras (not new colors — reuse existing tokens from globals.css):
 Dark mode: System-handled via @media (prefers-color-scheme: dark) in globals.css — no Phase 4 additions required.
 
 Source: app/globals.css — all tokens pre-defined.
+
+---
+
+## Focal Point
+
+The symptom severity slider section (ConditionSliderRow stack) is the primary visual anchor of the log screen — it occupies the top of the form, uses the accent color on active thumbs, and is the only required interaction before the submit button becomes enabled.
 
 ---
 
