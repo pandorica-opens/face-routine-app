@@ -1,17 +1,32 @@
-import { PenLine } from 'lucide-react';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { auth } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { profile } from '@/lib/schema';
+import { eq } from 'drizzle-orm';
+import { LogPageClient } from '@/components/log/log-page-client';
 
-export default function LogPage() {
+export default async function LogPage() {
+  // Auth check — redirect unauthenticated users (T-04-04)
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) {
+    redirect('/auth/sign-in');
+  }
+
+  // Fetch user's profile to get conditionTags
+  const userProfile = await db
+    .select({ conditionTags: profile.conditionTags })
+    .from(profile)
+    .where(eq(profile.userId, session.user.id))
+    .limit(1)
+    .then((rows) => rows[0] ?? null);
+
+  // Null-guard: conditionTags may be null if quiz not completed
+  const conditionTags: string[] = userProfile?.conditionTags ?? [];
+
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100svh-128px)] px-6 text-center gap-4">
-      <PenLine size={64} className="text-muted-foreground" />
-      <h1 className="text-xl font-semibold">Track your skin daily</h1>
-      <p className="text-base text-muted-foreground max-w-[280px]">
-        Once your routine is set up, you can log how your skin feels each day.
-      </p>
-      <p className="text-sm text-muted-foreground">
-        Set up your routine first →{' '}
-        <a href="/" className="text-primary underline-offset-4 hover:underline">Home</a>
-      </p>
-    </div>
+    <main className="w-full max-w-lg mx-auto">
+      <LogPageClient conditions={conditionTags} />
+    </main>
   );
 }
