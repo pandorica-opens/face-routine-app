@@ -58,7 +58,7 @@ export function ProductTriggerSelector({
                         className="pointer-events-none select-none capitalize"
                         style={
                           isSelected
-                            ? { backgroundColor: 'oklch(57% 0.12 42)', borderColor: 'oklch(57% 0.12 42)' }
+                            ? { backgroundColor: 'var(--color-primary)', borderColor: 'var(--color-primary)' }
                             : undefined
                         }
                       >

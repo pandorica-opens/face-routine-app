@@ -97,7 +97,7 @@ export function LifestyleAccordion({
                       if (vals.length > 0) onStressChange(vals[0]);
                     }}
                     aria-label={stressAriaLabel}
-                    className="[&_[data-slot=slider-thumb]]:bg-[oklch(57%_0.12_42)] [&_.bg-primary]:bg-[oklch(57%_0.12_42)]"
+                    className="[&_[data-slot=slider-thumb]]:bg-primary"
                   />
                 </div>
                 <span className="text-xs text-muted-foreground font-semibold select-none">

@@ -1,20 +1,29 @@
 import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { db } from '@/lib/db';
+import * as schema from '@/lib/auth-schema';
 
 const authOptions = {
   database: drizzleAdapter(db, {
     provider: 'pg' as const,
+    schema,
   }),
   emailAndPassword: {
     enabled: true,
     requireEmailVerification: false, // Phase 1: no email verification step
+    sendResetPassword: async ({ user, url }) => {
+      // TODO: wire up a real email provider (e.g. Resend)
+      // For now, log the reset link to the server console
+      console.log(`[DEV] Password reset link for ${user.email}: ${url}`);
+    },
   },
   socialProviders: {
-    google: {
-      clientId: process.env.GOOGLE_CLIENT_ID!,
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
-    },
+    ...(process.env.GOOGLE_CLIENT_ID && {
+      google: {
+        clientId: process.env.GOOGLE_CLIENT_ID!,
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      },
+    }),
     ...(process.env.APPLE_CLIENT_ID && {
       apple: {
         clientId: process.env.APPLE_CLIENT_ID!,
@@ -32,19 +41,4 @@ const authOptions = {
   },
 } satisfies Parameters<typeof betterAuth>[0];
 
-type AuthInstance = ReturnType<typeof betterAuth<typeof authOptions>>;
-
-let _auth: AuthInstance | undefined;
-
-function getAuth(): AuthInstance {
-  if (!_auth) {
-    _auth = betterAuth(authOptions);
-  }
-  return _auth;
-}
-
-export const auth = new Proxy({} as AuthInstance, {
-  get(_target, prop) {
-    return Reflect.get(getAuth(), prop);
-  },
-});
+export const auth = betterAuth(authOptions);

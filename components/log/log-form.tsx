@@ -307,7 +307,7 @@ export function LogForm({
         type="submit"
         disabled={!hasSeverity || isSubmitting}
         className="min-h-[44px] w-full"
-        style={{ backgroundColor: hasSeverity ? 'oklch(57% 0.12 42)' : undefined }}
+        style={{ backgroundColor: hasSeverity ? 'var(--color-primary)' : undefined }}
       >
         {isSubmitting ? 'Saving...' : submitLabel}
       </Button>

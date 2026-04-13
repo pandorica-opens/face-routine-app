@@ -33,22 +33,27 @@ export default function SignUpPage() {
   async function onSubmit(values: SignUpValues) {
     setIsLoading(true);
     setServerError(null);
-    const result = await signUp.email({
-      email: values.email,
-      password: values.password,
-      name: values.email.split('@')[0],
-    });
-    setIsLoading(false);
-    if (result.error) {
-      if (result.error.message?.toLowerCase().includes('email')) {
-        setError('email', { message: 'Email already in use' });
-      } else {
-        setServerError(result.error.message ?? 'Something went wrong');
+    try {
+      const result = await signUp.email({
+        email: values.email,
+        password: values.password,
+        name: values.email.split('@')[0],
+      });
+      if (result.error) {
+        if (result.error.message?.toLowerCase().includes('email')) {
+          setError('email', { message: 'Email already in use' });
+        } else {
+          setServerError(result.error.message ?? 'Something went wrong');
+        }
+        return;
       }
-      return;
+      analytics.signUpCompleted('email');
+      router.push('/onboarding/wellness-disclaimer');
+    } catch {
+      setServerError('Something went wrong. Please try again.');
+    } finally {
+      setIsLoading(false);
     }
-    analytics.signUpCompleted('email');
-    router.push('/onboarding/wellness-disclaimer');
   }
 
   async function handleGoogleSignIn() {

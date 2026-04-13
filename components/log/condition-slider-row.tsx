@@ -33,7 +33,7 @@ export function ConditionSliderRow({
   const sliderAriaLabel = `${displayLabel} severity, ${value !== undefined ? `${value} out of 10` : 'not set'}`;
 
   return (
-    <div className="flex flex-col gap-3 rounded-lg bg-[oklch(93%_0.015_60)] p-4">
+    <div className="flex flex-col gap-3 rounded-lg bg-accent p-4">
       {/* Row: label + numeric readout */}
       <div className="flex items-center justify-between gap-2">
         <Label className="text-sm font-semibold">{displayLabel}</Label>
@@ -59,7 +59,7 @@ export function ConditionSliderRow({
               if (vals.length > 0) onChange(vals[0]);
             }}
             aria-label={sliderAriaLabel}
-            className="[&_[data-slot=slider-thumb]]:bg-[oklch(57%_0.12_42)] [&_.bg-primary]:bg-[oklch(57%_0.12_42)]"
+            className="[&_[data-slot=slider-thumb]]:bg-primary"
           />
         </div>
         <span className="text-xs text-muted-foreground font-semibold select-none">10</span>

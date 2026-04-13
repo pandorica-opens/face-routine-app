@@ -1,6 +1,6 @@
-// The `user` table is generated and owned by Better Auth.
-// Import from './auth-schema' — do NOT redefine user here.
-export { user } from './auth-schema';
+// Auth tables are generated and owned by Better Auth.
+// Import from './auth-schema' — do NOT redefine these here.
+export { user, session, account, verification } from './auth-schema';
 
 import {
   pgTable,

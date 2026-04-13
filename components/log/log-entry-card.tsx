@@ -37,7 +37,7 @@ export function LogEntryCard({ entry, onEdit, onDelete }: LogEntryCardProps) {
 
   return (
     <Card
-      className="w-full cursor-pointer transition-colors hover:bg-[oklch(93%_0.015_60)]"
+      className="w-full cursor-pointer transition-colors hover:bg-accent"
       onClick={() => setIsExpanded((prev) => !prev)}
     >
       <CardContent className="p-4">
