@@ -1,8 +1,8 @@
 # Roadmap: Glowify
 
 **Milestone:** v1.0 MVP
-**Goal:** Deliver a privacy-first PWA where skin condition sufferers complete a quiz, receive a personalized routine, log symptoms and triggers daily, and see graphed evidence of progress — with an optional AI personalization layer and encrypted photo vault.
-**Phases:** 9
+**Goal:** Deliver a privacy-first PWA where skin condition sufferers complete a quiz, receive a personalized routine, log symptoms and triggers daily, and see graphed evidence of progress.
+**Phases:** 5
 **Granularity:** Fine
 
 ---
@@ -31,15 +31,20 @@ These decisions are locked for v1.0. They inform every phase's implementation co
 
 ## Phases
 
-- [ ] **Phase 1: Foundation** - Auth, PWA shell, database schema, GDPR consent architecture, offline scaffolding
-- [ ] **Phase 2: Quiz & Onboarding** - Skin quiz, profile construction, rule-based routine generation, routine display
-- [ ] **Phase 3: Routine & Product Catalog** - Routine management, product catalog, affiliate link scaffolding, product adoption tracking
+- [x] **Phase 1: Foundation** - Auth, PWA shell, database schema, GDPR consent architecture, offline scaffolding
+- [x] **Phase 2: Quiz & Onboarding** - Skin quiz, profile construction, rule-based routine generation, routine display
+- [x] **Phase 3: Routine & Product Catalog** - Routine management, product catalog, affiliate link scaffolding, product adoption tracking
 - [ ] **Phase 4: Symptom & Trigger Logging** - Daily log flow (<60s), symptom severity input, lifestyle/trigger inputs, offline sync, push notifications
 - [ ] **Phase 5: Progress Graphs** - Symptom severity graphs, rolling average, calendar heatmap, weekly summary, offline graph rendering
-- [ ] **Phase 6: Trigger Correlation** - Lifestyle trigger analysis, product-symptom correlation, pattern insights display
-- [ ] **Phase 7: Photo Vault** - Encrypted photo capture, EXIF strip, Vercel Blob private storage, before/after comparison, offline capture
-- [ ] **Phase 8: AI Personalization** - Explicit opt-in consent, nightly batch job, LLM-backed routine delta, user approval flow
-- [ ] **Phase 9: Affiliate & Analytics** - Affiliate click/conversion tracking, affiliate link health checks, admin analytics dashboard, GDPR data export and deletion
+
+### Deferred to v2.0
+
+The following phases were moved out of v1.0 MVP scope (decision: 2026-04-14). They will be planned in the v2.0 milestone after user feedback validates v1.0.
+
+- Phase 6: Trigger Correlation - Lifestyle trigger analysis, product-symptom correlation, pattern insights display
+- Phase 7: Photo Vault - Encrypted photo capture, EXIF strip, Vercel Blob private storage, before/after comparison, offline capture
+- Phase 8: AI Personalization - Explicit opt-in consent, nightly batch job, LLM-backed routine delta, user approval flow
+- Phase 9: Affiliate & Analytics - Affiliate click/conversion tracking, affiliate link health checks, admin analytics dashboard, GDPR data export and deletion
 
 ---
 
@@ -170,125 +175,14 @@ Plans:
 
 ---
 
-### Phase 6: Trigger Correlation
-**Goal**: Users see data-backed pattern insights showing which lifestyle triggers and which specific products correlate with their flare-ups — the core differentiator of Glowify.
-**Depends on**: Phase 5
-**Requirements**: (No dedicated REQ-IDs — this phase delivers the core differentiator described in PROJECT.md as the "product correlation" capability. Trigger correlation is the analytical layer over LOG and PROG data. See coverage note below.)
-**Success Criteria** (what must be TRUE):
-  1. User sees a correlation card per identified pattern — e.g., "Your redness scores trend 35% higher in the 2 days after high-stress events" — with the lag window and direction explicitly stated
-  2. User sees product-symptom correlation results — e.g., "Your breakout scores are 40% higher in the 3 days after using [Product X]" — identifying which routine products correlate with worsening
-  3. Correlation insights include a data confidence indicator showing the observation count ("Based on 18 log entries — more data will improve accuracy")
-  4. A wellness disclaimer is visible on every correlation result screen
-  5. The correlation engine runs as a server-side batch job (not in the UI request path); results are pre-computed and stored for fast display
-  6. Correlation results are used as structured input context for the AI layer in Phase 8
-**Plans**: 6 plans
-
-Plans:
-- [ ] 06-01: Correlation engine (server) — Pearson correlation between TriggerLog values and SymptomLog severity; rolling 7-day and 30-day windows; lag detection (D+1, D+2 from trigger to severity); GROUP BY aggregation query (no streaming join required); store results in CorrelationResult table
-- [ ] 06-02: CorrelationResult schema — Drizzle table (user_id, trigger_type, trigger_value, condition, correlation_coefficient, lag_days, observation_count, computed_at); index on (user_id, computed_at) for fast reads
-- [ ] 06-03: Correlation batch job — Vercel cron job (nightly or every 48h); pulls last 90 days of SymptomLog + TriggerLog per user; runs correlation engine; upserts CorrelationResult records; only runs for users with 14+ log entries
-- [ ] 06-04: Product-symptom correlation — specialized query joining ProductAdoptionEvent (introduced/removed dates) with SymptomLog severity in the days following; identifies products with significant positive or negative correlation
-- [ ] 06-05: Correlation insights UI — CorrelationCard component (trigger/product name, correlation direction, percentage delta, lag window, observation count, confidence note); wellness disclaimer on all cards; max 3 cards displayed to avoid action on weak signals
-- [ ] 06-06: Correlation data handoff — serialize top CorrelationResult records into structured JSON for AI layer consumption in Phase 8; confirm schema compatibility with LLM prompt structure
-**UI hint**: yes
-
----
-
-### Phase 7: Photo Vault
-**Goal**: Users can capture encrypted skin photos, build a before/after timeline, link photos to log entries, and capture offline — with EXIF stripping, client-side compression, and Vercel Blob private storage.
-**Depends on**: Phase 4
-**Requirements**: PHOTO-01, PHOTO-02, PHOTO-03, PHOTO-04, PHOTO-05, PHOTO-06, PHOTO-07, PHOTO-08, PHOTO-09, PHOTO-10, PHOTO-11, PHOTO-12, PHOTO-13, AUTH-11
-**Success Criteria** (what must be TRUE):
-  1. User can capture a selfie using the device camera within the app (getUserMedia facingMode: user), with a fallback to file input for iOS Safari — EXIF metadata including GPS is stripped client-side before any data leaves the device
-  2. Photos are compressed client-side to under 300KB (targeting 800-1200px, 75% JPEG quality) before upload, and stored in Vercel Blob private storage (AES-256 at rest)
-  3. On first photo upload, the user is shown a key recovery flow and must explicitly acknowledge it before the upload proceeds
-  4. User can view their photo vault as a chronological gallery and view any two photos in a side-by-side before/after comparison
-  5. User can delete any photo with immediate removal from both local cache and Vercel Blob storage
-  6. Photos captured offline are stored in OPFS locally and upload automatically when connectivity returns; the app warns the user when local storage exceeds 80% of quota
-  7. User can link a photo to the same-day symptom log entry; all other features (logging, graphs, correlation) work without any photos uploaded
-  8. User can withdraw AI personalization consent at any time from account settings without deleting their account
-**Plans**: 9 plans
-
-Plans:
-- [ ] 07-01: Camera capture flow — getUserMedia({ video: { facingMode: 'user' } }); canvas.drawImage -> Blob -> ArrayBuffer; fallback to `<input type="file" accept="image/*" capture="user">` for iOS Safari (PHOTO-01, PHOTO-02)
-- [ ] 07-02: Client-side EXIF strip + compression — piexifjs or manual EXIF removal before any processing; canvas resize to 800-1200px; JPEG quality 75%; output under 300KB; verify GPS coordinates absent in output (PHOTO-03, PHOTO-04)
-- [ ] 07-03: Server-side encryption upload — upload compressed ArrayBuffer to Vercel Blob in private mode (AES-256 at rest); write PhotoEntry record to Neon; storage_ref stored; encrypted: true flag (PHOTO-05)
-- [ ] 07-04: Key recovery flow — one-time acknowledgment modal on first upload: "Save this recovery code — without it, your photos cannot be restored if you lose account access"; user must tap confirm to proceed; recovery code generated and displayed once (PHOTO-06)
-- [ ] 07-05: OPFS offline photo cache — write compressed photo to OPFS on capture; queue upload to Vercel Blob in pending_sync outbox; flush on connectivity return; storage quota check before each OPFS write (navigator.storage.estimate() > 80% -> warn user) (PHOTO-10, PHOTO-11)
-- [ ] 07-06: Photo vault gallery UI — chronological grid of thumbnails; tap to full screen; metadata overlay (date captured, linked log entry if any) (PHOTO-07)
-- [ ] 07-07: Before/after comparison UI — two-photo picker from vault; side-by-side split view; swipe to compare gesture on mobile (PHOTO-08); single photo delete with Vercel Blob removal + IndexedDB cache clear + Neon record deletion (PHOTO-09)
-- [ ] 07-08: Photo-log linking + AI consent withdrawal — link a photo to same-day SymptomLog entry (PHOTO-12); confirm all features work without any photos (PHOTO-13); AI consent withdrawal UI in account settings: toggle off stops future batch jobs, does not delete log data (AUTH-11)
-**UI hint**: yes
-
----
-
-### Phase 8: AI Personalization
-**Goal**: Opted-in users with 4+ weeks of log data receive LLM-backed routine update suggestions — derived from their correlation data, framed in plain language with rationale, and requiring explicit user approval before any change is applied.
-**Depends on**: Phase 6 (correlation output), Phase 7 (consent withdrawal UI)
-**Requirements**: AI-01, AI-02, AI-03, AI-04, AI-05, AI-06, AI-07, AI-08, AI-09, AI-10, AI-11, AI-12, PRIV-08
-**Success Criteria** (what must be TRUE):
-  1. User can opt in to AI personalization via a dedicated consent screen that accurately describes what the AI does — AI does not activate until the user has at least 4 weeks of logged data
-  2. User sees an "AI learning progress" indicator showing weeks of data accumulated toward the first AI recommendation (e.g., "3 of 4 weeks of data collected")
-  3. A nightly batch job (Vercel cron) pulls opted-in users' symptom + trigger logs and correlation results, constructs a structured prompt, calls the LLM API via Vercel AI SDK, and produces a typed `{ changes: RoutineStepDelta[], rationale: string, confidence: 0-1 }` JSON delta — validated server-side before anything is persisted
-  4. User receives a push notification when an AI routine update is ready; they see each suggested change with its plain-language rationale and confidence level before approving or rejecting — no change is ever applied silently
-  5. Every AI recommendation displays its data observation count and confidence level ("Based on 34 log entries — moderate confidence") and uses "your data suggests a pattern" framing — never diagnostic language
-  6. User can turn AI personalization off at any time; toggling off stops future batch jobs for that user but does not delete their log data
-  7. Photos are never sent to the LLM API — AI input is numeric log data and correlation results only
-  8. Aggregate anonymized insights (if ever surfaced) require a separate, distinct consent from the per-user AI personalization consent
-**Plans**: 9 plans
-
-Plans:
-- [ ] 08-01: AI consent screen — standalone opt-in UI (separate from account creation); accurate description of what AI does; 4-week data gate enforced both client and server; ConsentRecord write on opt-in (AI-01, PRIV-02)
-- [ ] 08-02: AI learning progress indicator — query log count and date range for opted-in user; compute weeks of data; display progress bar "3 of 4 weeks" on dashboard; hide once threshold met (AI-02, AI-03)
-- [ ] 08-03: Nightly batch job infrastructure — Vercel cron job; query opted-in users with 28+ days of logs; pull SymptomLog + TriggerLog + CorrelationResult for each; build anonymized prompt context (numeric only — no photos, no PII) (AI-04, AI-11)
-- [ ] 08-04: LLM integration — Vercel AI SDK generateObject call; structured output schema: `{ changes: RoutineStepDelta[], rationale: string, confidence: number }`; Zod validation of response; reject malformed output; write new Routine version (source: "ai_delta") only if confidence above threshold (AI-04, AI-05)
-- [ ] 08-05: Routine delta review UI — AI recommendation card showing proposed change, plain-language rationale, confidence level, observation count; approve/reject buttons; push notification triggers card display on next app open (AI-06, AI-07, AI-08)
-- [ ] 08-06: AI safety rails — all AI copy passes clinical language lint (no "treats/cures/diagnoses"); "your data suggests a pattern" framing enforced; every card shows confidence + data count (AI-09, AI-12)
-- [ ] 08-07: AI off-ramp — toggle AI personalization off in account settings; flag user record (consent_ai: false); batch job skips flagged users on next run; log data untouched (AI-10)
-- [ ] 08-08: Aggregate consent architecture — document and implement the separate consent gate for any future aggregate/anonymized insight feature; ConsentRecord type: "aggregate_insights" distinct from "ai_personalization" (PRIV-08)
-**UI hint**: yes
-
----
-
-### Phase 9: Affiliate & Analytics
-**Goal**: Complete the affiliate tracking pipeline, build the admin analytics dashboard, implement the weekly affiliate URL health check, and deliver GDPR-required account deletion and data export — closing all remaining data rights obligations.
-**Depends on**: Phase 8
-**Requirements**: AFF-05, AFF-06, AFF-07, ANA-01, ANA-02, ANA-03, ANA-04, ANA-05, ANA-06, ANA-07, ANA-08, ANA-09, AUTH-07, AUTH-08, PRIV-03, PRIV-04
-**Success Criteria** (what must be TRUE):
-  1. Clicking an affiliate link fires a non-blocking analytics event before the link opens in a new tab; conversion events arrive via partner webhook and are stored separately from health data with no PII in the payload
-  2. A backend job runs weekly to verify affiliate URLs return valid responses; an alert is triggered when a link returns 404 or 5xx for 2+ consecutive checks
-  3. The admin analytics dashboard shows: DAU/WAU, quiz funnel (start -> completion -> drop-off per question), log submission rate by cohort, AI opt-in and opt-out rate, and affiliate click-to-conversion rate
-  4. PostHog captures all required events: quiz funnel, routine view/edit/product click, log submission rate, graph view + time-on-graph, AI opt-in/out, photo upload/vault open, affiliate click, push notification opt-out
-  5. User can request full account deletion; all of the following are deleted in the same request: account record, symptom logs, trigger logs, product logs, photo blobs in Vercel Blob, AI consent records, and user-linked analytics events — with cascade confirmed before the request completes
-  6. User can request a data export and receive a ZIP file (JSON for all structured data + original image files) within 30 seconds
-**Plans**: 7 plans
-
-Plans:
-- [ ] 09-01: Affiliate click tracking — GET /api/track/[affiliateId] Route Handler (redirect + fire AffiliateEvent); non-blocking PostHog affiliate_link_clicked event; no PII in payload; open affiliate URL in new tab (AFF-05, ANA-07)
-- [ ] 09-02: Affiliate conversion webhook — POST /api/webhooks/affiliate Route Handler; partner webhook receives conversion signal; write AffiliateEvent (type: conversion) to Neon in separate schema from health data (AFF-05)
-- [ ] 09-03: Affiliate URL health check job — Vercel cron (weekly); fetch each active affiliate URL; record HTTP status; if 404 or 5xx for 2+ consecutive checks: write alert record + send admin notification (AFF-06); audit log rationale check (AFF-07)
-- [ ] 09-04: PostHog event wiring audit — confirm all ANA-01 through ANA-08 events are firing: quiz_started, quiz_step_N_completed, quiz_completed, routine_viewed, routine_edited, product_link_clicked, log_submitted, graph_viewed, ai_opted_in, ai_opted_out, photo_uploaded, photo_vault_opened, push_notification_opted_out (ANA-01-08)
-- [ ] 09-05: Admin analytics dashboard — server-rendered dashboard (admin-only route); PostHog query API or direct Neon aggregation for: DAU/WAU, quiz funnel, log submission rate by cohort (weekly retention), AI opt-in/out rate, affiliate click-to-conversion rate (ANA-09)
-- [ ] 09-06: Full account deletion — DELETE /api/account Server Action; cascade: Neon rows (user, profile, routine, routine_steps, symptom_logs, trigger_logs, product_adoption_events, photo_entries, consent_records, affiliate_events linked to user); Vercel Blob blob deletion for all user photos; PostHog user deletion API call; atomic transaction with cascade confirmation before response (AUTH-07, PRIV-03)
-- [ ] 09-07: GDPR data export — POST /api/export Server Action; query all user data tables; fetch photo blobs from Vercel Blob; package into ZIP (structured JSON files + image files); stream ZIP response; complete within 30 seconds; test with representative data volume (AUTH-08, PRIV-04)
-**UI hint**: yes
-
----
-
 ## Progress
 
-**Execution Order:** 1 -> 2 -> 3 -> 4 -> 5 -> 6 -> 7 (parallel with 5/6) -> 8 -> 9
+**Execution Order:** 1 -> 2 -> 3 -> 4 -> 5
 
-Note: Phase 7 (Photo Vault) depends on Phase 4 (logging infrastructure) but not on Phase 5 or 6. It can begin after Phase 4 completes and run in parallel with Phase 5 and 6 if needed.
-
-| Phase | Plans Complete | Status | Completed |
-|-------|----------------|--------|-----------|
-| 1. Foundation | 10/10 | Complete | - |
-| 2. Quiz & Onboarding | 5/5 | Complete | - |
-| 3. Routine & Product Catalog | 0/5 | Planned | - |
-| 4. Symptom & Trigger Logging | 0/7 | Planned | - |
-| 5. Progress Graphs | 0/6 | Not started | - |
-| 6. Trigger Correlation | 0/6 | Not started | - |
-| 7. Photo Vault | 0/8 | Not started | - |
-| 8. AI Personalization | 0/8 | Not started | - |
-| 9. Affiliate & Analytics | 0/7 | Not started | - |
+| Phase | Plans Complete | Status |
+|-------|----------------|--------|
+| 1. Foundation | 10/10 | Complete |
+| 2. Quiz & Onboarding | 5/5 | Complete |
+| 3. Routine & Product Catalog | 5/5 | Complete |
+| 4. Symptom & Trigger Logging | 6/7 | In Progress |
+| 5. Progress Graphs | 0/6 | Not started |
