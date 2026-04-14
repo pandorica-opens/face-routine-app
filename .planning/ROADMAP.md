@@ -146,7 +146,7 @@ Plans:
 - [x] 04-04-PLAN.md — Offline sync pipeline: Server Actions (submitLog, editLog, deleteLog), useLogSync hook, useLogMutations hook, POST /api/log batch sync route (LOG-08, LOG-09)
 - [x] 04-05-PLAN.md — Log history: paginated list, expandable cards, edit dialog, delete confirmation, page wiring (LOG-13)
 - [x] 04-06-PLAN.md — Push notifications: SW push handler, VAPID subscription, Vercel cron dispatch, cadence picker, permission prompt (LOG-10, LOG-11, LOG-12)
-- [ ] 04-07-PLAN.md — Analytics events, schema push, end-to-end verification checkpoint (LOG-14, ANA-08)
+- [x] 04-07-PLAN.md — Analytics events, schema push, end-to-end verification checkpoint (LOG-14, ANA-08)
 **UI hint**: yes
 
 ---
