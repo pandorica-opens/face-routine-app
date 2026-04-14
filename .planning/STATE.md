@@ -1,55 +1,69 @@
+---
+gsd_state_version: 1.0
+milestone: v2.0
+milestone_name: UX Pivot + CV Skin Scoring
+status: Roadmapped
+last_updated: "2026-04-14T13:00:00.000Z"
+last_activity: 2026-04-14
+progress:
+  total_phases: 6
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
+---
+
 # Glowify — Project State
 
 ## Project Reference
 
-See: `.planning/PROJECT.md` (updated 2026-04-09)
+See: `.planning/PROJECT.md` (updated 2026-04-14)
 
-**Core value:** Progress tracking — showing users concrete evidence that their skin is improving keeps them coming back weekly.
-**Current focus:** Ready to plan Phase 1
+**Core value:** Progress tracking — ML-scored evidence that skin is improving through weekly photo check-ins and 4 primary scores.
+**Current focus:** v2.0 — UX Pivot + CV Skin Scoring
 
-## Current Status
+## Current Position
 
-**Milestone:** v1.0 MVP
-**Active phase:** None — initialization complete, planning Phase 1 next
-**Last action:** Project initialized, research complete, requirements and roadmap written
+Phase: 5 (Home Screen & Activity Feed)
+Plan: Not started
+Status: Roadmapped — ready for `/gsd-plan-phase 5`
+Last activity: 2026-04-14
 
-## Phase Progress
+## Accumulated Context
 
-| Phase | Status | Plans |
-|-------|--------|-------|
-| 1. Foundation | ○ Not started | 0/8 |
-| 2. Quiz & Onboarding | ○ Not started | 0/7 |
-| 3. Routine & Product Catalog | ○ Not started | 0/6 |
-| 4. Symptom & Trigger Logging | ○ Not started | 0/8 |
-| 5. Progress Graphs | ○ Not started | 0/6 |
-| 6. Trigger Correlation | ○ Not started | 0/6 |
-| 7. Photo Vault | ○ Not started | 0/8 |
-| 8. AI Personalization | ○ Not started | 0/8 |
-| 9. Affiliate & Analytics | ○ Not started | 0/7 |
+### From v1.0
 
-## Key Decisions Locked
+- Phases 1-4 complete (auth, quiz, routine, logging). Phase 5 (progress graphs) deferred to v2 as Phase 7.
+- Stack: Next.js 16.2, Drizzle + Neon, Better Auth, Serwist PWA, PostHog cookieless, Dexie.js offline
+- Dark mode fully themed, auth sign-up working
+- Password reset enabled with console logging (no email provider yet)
+- Phase 4 UI (form-heavy sliders) being replaced by activity feed + CV scoring in v2
+
+### v2.0 Scope
+
+6 phases (5-10), 51 requirements:
+- Phases 5-6: UX pivot (activity feed, FAB, KPI dashboard, micro-logging)
+- Phase 7: Progress visualization (carried from v1)
+- Phases 8-9: CV pipeline (photo capture, ML scoring)
+- Phase 10: Score display + onboarding v2
+
+### Key Decisions Locked
 
 - **Platform:** PWA (mobile-first, no App Store)
 - **Framework:** Next.js 16.2, App Router, Server Actions
-- **DB:** Neon + Drizzle (Vercel Postgres is sunset)
+- **DB:** Neon + Drizzle
 - **Auth:** Better Auth (self-hosted, Drizzle adapter)
-- **Storage:** Vercel Blob private mode (AES-256 at rest)
-- **PWA tooling:** Serwist (next-pwa is abandoned)
-- **AI:** Vercel AI SDK, nightly batch jobs, numeric-only input (no photos to LLM)
+- **PWA tooling:** Serwist
 - **Analytics:** PostHog cookieless mode
-- **Offline:** Dexie.js IndexedDB + manual sync queue (SyncManager not safe on iOS Safari)
-
-## Critical Constraints for Phase 1
-
-1. GDPR consent architecture must be wired before any other feature (non-deferrable)
-2. Wellness disclaimer component must exist before any recommendation surface is built
-3. Verify Better Auth + Serwist + Vercel AI SDK compatibility with Next.js 16.2 in Phase 1
+- **Offline:** Dexie.js IndexedDB + manual sync queue
+- **Face Detection:** MediaPipe Tasks Vision (WASM, client-side)
+- **Job Queue:** Inngest (durable step-level retry)
+- **ML Compute:** Modal (Python, CPU-only)
+- **Cache:** Upstash Redis (serverless, HTTP-based)
 
 ## Next Action
 
-```
-/gsd-plan-phase 1
-```
+Run `/gsd-plan-phase 5` to create detailed plan for Home Screen & Activity Feed.
 
 ---
-*Last updated: 2026-04-09 after project initialization*
+*Last updated: 2026-04-14 after v2.0 roadmap creation*

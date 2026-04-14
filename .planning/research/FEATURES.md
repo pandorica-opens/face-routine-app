@@ -1,181 +1,211 @@
-# Features Research: Glowify
+# Feature Landscape: v2.0 ML Skin Scoring
 
-**Domain:** Skincare tracking and personalization PWA for skin condition sufferers
-**Researched:** 2026-04-09
-**Confidence:** MEDIUM — based on training data (knowledge cutoff mid-2025) covering competitive apps; web research tools unavailable in this session. Flag for live validation before roadmap lock.
-
----
-
-## Table Stakes (must-have)
-
-Features users expect from any credible skincare/health tracking product. Missing any of these causes immediate trust loss or abandonment.
-
-| Feature | Why Expected | Complexity | Notes |
-|---------|--------------|------------|-------|
-| Onboarding quiz / skin profile setup | Every competitor (Curology, PROVEN, Prose, Skinsei) gates personalization behind a quiz. Users expect to answer skin type, condition, goals before receiving anything actionable. Without it, recommendations feel generic and untrustworthy. | Medium | Must feel fast — 5–8 questions max before showing value. Long quizzes are abandoned. |
-| Personalized routine output | The quiz must produce a concrete, actionable routine. Users will not engage with "here are generic tips." Must show: specific step order, specific product types, timing (AM/PM). | Medium | Routine must be persistable and editable after initial generation. |
-| Symptom severity logging | Core reason the target user (acne, rosacea, eczema sufferer) downloads a tracking app. At minimum: a daily or weekly score per symptom. If logging feels like homework, retention collapses within week 1. | Low–Medium | Must be achievable in under 60 seconds per session. |
-| Progress visualization (graphs) | Users need to see change over time or the tracking effort feels pointless. Line graph of severity scores over weeks is minimum viable. | Medium | Absence of graphs is the #1 complaint in reviews of basic skincare apps. |
-| Before/after photo capture | Photo comparison is the most viscerally motivating form of progress evidence. Users film their skin journey on TikTok — they expect the app to support it natively. | Medium | Camera API on PWA (iOS Safari has constraints). Must handle failure gracefully. |
-| Account creation + data persistence | Health tracking data is long-term and personal. Users expect their data to survive app reinstall, phone change. Anonymous/ephemeral-only is a dealbreaker for a logging product. | Low–Medium | Auth must be simple (email or social) — adding friction here kills conversions. |
-| Data privacy controls (view/delete) | Health-adjacent apps are held to a higher trust standard. Users Google "does [app] sell my data" before committing. Full deletion must be available. | Low | Legal requirement in many jurisdictions (GDPR, CCPA). Non-negotiable. |
-| Wellness disclaimer (no medical claims) | Any app touching skin conditions without prominent "not a medical diagnosis" language risks regulatory action and user backlash from misplaced reliance. | Low | Must appear during onboarding and near any symptom/severity language. |
-| Mobile-first responsive UI | Target users are in the bathroom, on their phone. Desktop-quality-only is a disqualifier. | Low–Medium | PWA on iOS Safari requires specific manifest/meta-tag handling to feel native. |
-| Push / in-app logging reminders | Tracking apps live and die by habit formation. Users who don't log for 3+ days straight churn. At least one reminder mechanism is required. | Low–Medium | PWA push notifications require HTTPS + service worker; iOS only got reliable PWA push in Safari 16.4 (2023). Test early. |
+**Domain:** Photo-based skin scoring and progress tracking for a skincare PWA
+**Researched:** 2026-04-13
+**Confidence:** MEDIUM-HIGH — based on competitor app analysis (SkinPal, Derma AI, haut.ai), health wearable UX patterns (Oura, Whoop), face capture SDKs (MediaPipe, Innovatrics DOT), and product spec review.
 
 ---
 
-## Differentiating Features
+## Table Stakes
 
-Features that create competitive advantage. Users don't expect these from competitors — but they drive retention, word-of-mouth, and willingness to pay.
+Features users expect from any credible skin scoring / photo analysis product. Missing any of these causes immediate trust loss, confusion, or abandonment.
 
-| Feature | Value Proposition | Complexity | Notes |
-|---------|-------------------|------------|-------|
-| Skincare product correlation tracking | No major competitor does this. Curology tracks adherence; Think Dirty scans ingredients; none correlate which products in your active routine caused a flare-up. This is Glowify's sharpest edge. | High | Requires structured product log (add/remove/pause products with dates) + correlation engine against symptom data. Must handle confounded variables gracefully — users overlap product changes. |
-| Lifestyle + product trigger unification | Most apps treat lifestyle triggers (sleep, stress, diet) separately from product triggers. Glowify unifying both in one correlation surface is unique. | High | Single trigger correlation view with mixed trigger types. Needs thoughtful UI to avoid overwhelming users with data. |
-| Trigger-to-flare lag detection | Flare-ups often follow triggers by 24–72 hours, not same-day. If Glowify shows "flare-ups spike 2 days after high stress events," that's genuinely diagnostic and shareable. No competitor surfaces this. | High | Requires minimum 4–6 weeks of data to be reliable. Must communicate confidence levels — early data = low confidence. Show estimated confidence explicitly. |
-| Opt-in AI personalization from own data | Generic AI recommendations are table stakes now. AI that improves based only on your data (not population averages) is differentiated. The privacy-first framing — user controls their data, can delete, can opt out — is a trust signal that mass-market apps like YouCam don't offer. | Very High | AI personalization is the highest-complexity feature in the entire product. Treat it as a long-running investment, not a single-phase deliverable. |
-| Encrypted photo vault (not cloud roulette) | Users are deeply uneasy storing face/skin photos in apps after Cambridge Analytica and repeated data leaks. "Your photos are encrypted and never used without your consent" is a differentiator when stated clearly and verifiably. | Medium–High | End-to-end encryption at rest is meaningful UX marketing. Must be technically accurate — no hand-wavy "we take security seriously." |
-| Routine as diagnostic data (not just recommendations) | Reframe the skincare routine from "prescribed steps" to "active experiment." Showing which routine items correlate with outcomes treats the user as a self-experimenter. This framing resonates strongly with the health-conscious, data-savvy segment. | High | Requires solid product tracking + correlation infrastructure before this framing lands. |
-| Confidence-aware progress messaging | Most apps either over-claim ("Your skin improved 40%!") or under-claim (raw numbers only). Glowify can show trend direction with honest uncertainty ("Your redness trend is downward — 4 more weeks to confirm"). This builds trust. | Medium | Requires statistical thinking in the UI layer — not just charting raw scores. |
-| Affiliate recommendations grounded in the user's own data | "We recommend X because your skin reacted well to fragrance-free products" is more trustworthy than a generic sponsored list. Connecting affiliate recommendations back to the user's correlation data closes the loop. | High | Requires the trigger/product correlation engine first. Affiliate links without this context are just generic sponsored content — a trust liability, not asset. |
+| Feature | Why Expected | Complexity | Dependencies | Notes |
+|---------|--------------|------------|--------------|-------|
+| Face oval overlay on camera | Every face analysis app (SkinPal, Perfect Corp, Derma AI) shows an oval guide to position the face. Without it, users take off-center, poorly framed photos that produce garbage scores. This is the universal visual language for "position your face here." | Medium | getUserMedia, MediaPipe WASM | Oval must be visible on all skin tones. Use a semi-transparent white/light stroke, not a skin-tone-dependent color. |
+| Real-time positioning feedback | Users need to know if they're too far, too close, tilted, or off-center BEFORE capture — not after a failed upload. Text prompts like "Move closer," "Center your face," "Hold still" are standard in every face capture flow (Innovatrics, Apple Face ID setup, passport photo apps). | Medium | MediaPipe face landmarks (468 points) | Must run at 15+ FPS on mid-range mobile. Budget 50-100ms per frame for landmark detection. |
+| Lighting quality check | Bad lighting = bad scores. SkinPal, haut.ai, and every serious skin analysis tool either reject dark/backlit photos or warn before capture. Users who get inconsistent scores due to lighting variance lose trust fast. | Medium | Frame brightness histogram analysis | Check average luminance and variance. Reject frames below a threshold. Show "Find better lighting" prompt. |
+| Auto-capture (hands-free shutter) | Users are holding the phone with one hand. Manual shutter tap causes shake and misframing. Auto-capture when conditions are met (face centered, good lighting, stable for 1-2s) is standard in Innovatrics DOT, Apple Face ID, and most selfie analysis apps. | Medium | Depends on positioning + lighting checks passing | "Stay still" phase of 1-2 seconds after all checks pass. Select best frame from candidates. Visual countdown or progress ring. |
+| Numeric scores (0-100 range) | Every skin analysis competitor (SkinPal, Derma AI, Skin Check, haut.ai) presents scores as numbers on a 0-100 scale. Users expect a concrete number, not just "good" or "bad." The number IS the product — it's what they screenshot and share. | Low | ML scoring pipeline | 4 primary scores (Clarity, Redness, Smoothness, Radiance) + composite Glow Score. |
+| Score labels (Good / Fair / Poor) | Raw numbers without context are meaningless. "72 Clarity" means nothing until labeled "Good." Oura uses Optimal/Good/Fair/Pay Attention. Whoop uses green/yellow/red zones. Every health score app pairs numbers with human-readable labels. | Low | Score thresholds defined per metric | Use 4-5 tiers: Excellent (85-100), Good (70-84), Fair (50-69), Needs Attention (30-49), Poor (0-29). Adjust per metric. |
+| Color-coded score visualization | Oura's 2025 redesign centers on "color to signal your body's different states." Green/yellow/orange/red is the universal health score language. Users glance at color before reading numbers. Without it, the scores feel clinical and cold. | Low | Score label thresholds | Green (Excellent/Good), Yellow (Fair), Orange (Needs Attention), Red (Poor). MUST pair with icons or patterns for color-blind users (12% of men). |
+| Weekly trend direction | Users need to know "is my skin getting better or worse?" before diving into numbers. An up/down arrow or delta indicator ("+3 from last week") is table stakes for any tracking product. Oura shows this on every score. | Low | Requires 2+ check-ins | Show delta from previous check-in. Arrow up (improving), flat (stable), arrow down (declining). |
+| Photo-to-score processing feedback | Users must know their photo is being processed, not lost. A loading state with progress indication ("Analyzing your skin...") is expected. SkinPal processes in under 5 seconds. Anything over 10 seconds without feedback causes abandonment. | Low | Async job queue (Inngest) | Optimistic UI: show "Processing" immediately. If async takes >5s, show estimated time. Push notification when complete if user leaves. |
+| Score history / trend graph | Line chart showing score changes over weeks is the core retention mechanic for any health tracking app. Oura's Vitals tab, Whoop's trends, SkinPal's daily tracking — all show score-over-time graphs. | Medium | Requires 3+ check-ins for meaningful graph | Existing v1 graph infrastructure (Recharts) can be reused. One line per score metric. |
+| Wellness disclaimer near scores | Any app presenting skin scores without "this is not a medical diagnosis" risks regulatory issues and user distress. Must appear near every score display, not buried in settings. Already a v1 pattern — extend to score surfaces. | Low | Existing wellness disclaimer component | Reuse v1 disclaimer component. Add to score display screen. |
 
 ---
 
-## Anti-Features (avoid or handle carefully)
+## Differentiators
 
-These features either directly harm UX/trust or are common mistakes in this space that create technical debt, user backlash, or regulatory risk.
+Features that set Glowify apart from SkinPal, Derma AI, and generic skin analysis apps. These are not expected but drive retention, trust, and word-of-mouth.
+
+| Feature | Value Proposition | Complexity | Dependencies | Notes |
+|---------|-------------------|------------|--------------|-------|
+| Redness zone map (per-zone severity on face diagram) | No consumer app visualizes redness intensity mapped onto a face diagram by zone (forehead, left cheek, right cheek, nose, chin). SkinPal does zone-by-zone text breakdown but not a visual heatmap. Dermalogica's Face Mapping is the closest, but it's an in-store service, not a consumer app. A visual face diagram with color-coded zones is immediately shareable and viscerally understandable. | High | MediaPipe zone extraction, per-zone redness scoring | SVG face diagram with zones colored by severity. Green (minimal) to red (severe). Must look good, not clinical. This is a screenshot-worthy feature. |
+| Glow Score (composite of 4 primaries) | A single headline number that answers "how is my skin overall?" Oura has Readiness Score (composite of sleep, activity, HRV). The Glow Score serves the same purpose — one number to anchor the experience. Competitors show individual metrics but rarely a unified composite. | Low | 4 primary scores computed | Weighted average of Clarity, Redness (inverted), Smoothness, Radiance. The weighting is the product opinion — it should emphasize what matters to the target user (rosacea = redness weight higher). |
+| Fine lines trend (rate-of-change, age-adjusted percentile) | No competitor shows fine lines as a TREND rather than a static score. Showing "your fine lines are changing at X rate" with an age-adjusted percentile ("better than 70% of people your age") is genuinely novel. This is the "Oura sleep score vs. peers" equivalent for skin. | High | Birth year input, population baseline data, 4+ weeks of data | Rate-of-change requires stable lighting normalization across weeks. Age-adjusted percentile requires a baseline dataset — start with published dermatology norms, not user data. Flag as NEEDING VALIDATION. |
+| Fitzpatrick type selection with Founding Contributors flow | Explicitly acknowledging that scoring accuracy varies by skin tone, and inviting Fitzpatrick IV-VI users into a "Founding Contributors" programme, is a trust and inclusivity signal. No competitor does this transparently. Most apps silently fail on darker skin tones. | Medium | Onboarding flow update, Fitzpatrick type stored in profile | Frame as honesty, not limitation: "Our scoring is most accurate for Fitzpatrick I-III today. We're building IV-VI with Founding Contributors like you." Collect consent for anonymized data contribution. |
+| Score-to-routine correlation | "Your Clarity score improved 15% since you added niacinamide serum 3 weeks ago." Connecting photo-derived scores to the routine changes tracked in v1 closes the product loop. No competitor does this because they don't track routines. Glowify already has the routine + product adoption event data. | Very High | Product adoption events (v1), 6+ weeks of score data, correlation engine | Defer to a later phase. The data pipeline needs to exist first. But design the score schema NOW to support this later. |
+| Weekly check-in cadence (not daily) | Oura/Whoop track daily because wearables collect data passively. Skin changes are visible weekly, not daily. SkinPal pushes AM/PM check-ins which is noisy and creates anxiety. A weekly cadence reduces friction, gives routine time to show effect, and makes each check-in feel meaningful. This is a product opinion that differentiates from the "scan daily" crowd. | Low | Push notification for weekly reminder | Default to weekly. Allow bi-weekly for low-engagement users. Never push daily photo capture. |
+| Confidence-aware score messaging | "Your Glow Score is based on 2 check-ins — scores become more reliable after 4+ weeks." Honest uncertainty messaging builds trust. Oura does this with "Based on X nights of data." No skin scoring app does this well. | Low | Check-in count tracking | Show confidence tier: "Early" (1-3 check-ins), "Building" (4-7), "Established" (8+). Suppress trend claims until "Building" tier. |
+
+---
+
+## Anti-Features
+
+Features to explicitly NOT build. Each would actively harm the product, waste engineering time, or create regulatory/trust risk.
 
 | Anti-Feature | Why Avoid | What to Do Instead |
 |--------------|-----------|-------------------|
-| AI skin analysis without explicit consent or accuracy framing | SkinVision and YouCam have faced criticism for overclaiming AI accuracy. Telling a rosacea sufferer "you have moderate acne" when the model is wrong causes distress and destroys trust. | Gate behind explicit opt-in. Always frame AI outputs as patterns/suggestions, never diagnoses. Include confidence levels. Wellness disclaimer visible near every AI output. |
-| Ingredient scanner (Think Dirty territory) | Building a reliable ingredient database is a separate product problem. Think Dirty has years of data. A half-baked ingredient scanner signals competitors and splits engineering focus. | Stick to product-level tracking (log product, not ingredients). Consider API partnership with Think Dirty/EWG later if validated by users. |
-| Social sharing of skin photos | Apps like BeautyPlus and YouCam push social features for skin. For users with eczema or cystic acne, this creates anxiety about vulnerability. Social skin sharing is a niche TikTok behavior, not a universal expectation. | Make photo sharing opt-in per image, not a default social feed. Progress milestone sharing ("6 weeks progress") is acceptable if user-initiated. |
-| Mandatory subscription before showing value | Prose and some Curology tiers gate all personalization behind subscription. For a new app with no trust equity, this is a conversion killer. | Let users complete quiz and see their routine for free. Gate tracking history depth (>30 days) or AI personalization behind subscription. Show value first. |
-| Aggressive push notification frequency | Health tracking apps frequently over-notify. Users disable notifications for the whole PWA, permanently killing the retention mechanism. | Default to one reminder per day maximum. Allow users to configure frequency and time in settings. |
-| Clinical / diagnostic language without a doctor | "Your skin shows signs of seborrheic dermatitis" is a regulatory and trust risk. Even if accurate, an app saying it creates liability. | Stick to "your tracking suggests" or "your data shows a pattern." Never name conditions as diagnoses. Consult a lawyer before launch for disclaimer language. |
-| Onboarding quiz > 10 questions without progress indicator | PROVEN's quiz is long (50+ questions). Users abandon. Without a progress bar, the unknown end creates anxiety. | Show progress (e.g. "Step 3 of 6"). Let users skip non-essential questions. Collect more data post-onboarding through daily logs. |
-| Requiring photo upload for core value | Some apps block progress tracking until photos are submitted. Camera permission friction on PWA (iOS especially) is high. Making photos mandatory loses users who are camera-shy or in a hurry. | Make photo capture optional but incentivized. Show value (graphs) without photos. |
-| Storing unencrypted health data / photos | Literal security risk and trust-destroying if disclosed. | Encrypt at rest (AES-256 or equivalent). Document the encryption model in the privacy policy specifically. |
-| Generic affiliate product lists (not personalized) | If affiliate recommendations look like ads with no connection to the user's data, they destroy trust in the entire recommendation engine. Users who see "sponsored" without clear relevance stop trusting the routine recommendations too. | Tie affiliate recommendations to the user's logged products and trigger patterns. Disclose affiliate relationships transparently in-product. |
+| Daily photo check-ins | Creates anxiety and notification fatigue. Skin doesn't change visibly day-to-day. SkinPal's AM/PM model leads to obsessive behavior in users with skin conditions — exactly Glowify's target audience. Daily scanning trains users to see problems that aren't there. | Weekly cadence. One photo per week. Frame as "your weekly check-in" not "daily scan." |
+| AI-generated skin diagnosis | "You have moderate rosacea" from a photo is a regulatory nightmare and clinically irresponsible. SkinVision has faced criticism for this. Even if the model is accurate, an app saying it creates liability and distress. | Scores only. Never name conditions. "Your redness score is 62 (Fair)" not "Signs of rosacea detected." |
+| Before/after photo side-by-side slider | Tempting but premature for v2.0. Requires consistent lighting normalization, face alignment, and enough photo history. Building this before the scoring pipeline is stable creates a feature that shows inconsistent/misleading comparisons. | Defer to v3.0. For v2.0, show score trend graphs (numbers over time) as the progress evidence. Score graphs are more reliable than raw photo comparison when lighting varies. |
+| Skin age estimation | "Your skin age is 34" is clickbait that destroys trust. The number is meaningless without a validated model, and getting it wrong (telling a 25-year-old their skin age is 40) causes distress. Competitors use it as a marketing hook but it has no clinical basis. | Show fine lines TREND (rate of change) and age-adjusted percentile instead. "Your fine lines are progressing slower than 70% of people your age" is useful. "Your skin age is 40" is harmful. |
+| Real-time score display during capture | Computing scores while the camera is active would require running the ML pipeline on-device in real-time. This is technically infeasible for histogram-based analysis at acceptable quality. It also creates a "score twitching" UX that's anxiety-inducing. | Capture photo first, then process async. Show scores on a dedicated results screen after processing completes. |
+| Social sharing of scores/photos | Users with rosacea, eczema, and acne are self-conscious about their skin. A "share your Glow Score" button pressures vulnerable users and opens the app to comparison anxiety. | No social features. If users want to share, they can screenshot. Do not build sharing mechanics. |
+| Gamification (streaks, badges, leaderboards) | Streaks create guilt when missed. Badges trivialize a health concern. Leaderboards are absurd for skin conditions. This isn't Duolingo. | Gentle encouragement: "You've completed 4 weekly check-ins — your trend data is getting more reliable." Frame consistency as data quality, not achievement. |
+| Ingredient-level analysis from photo | Cannot determine what products a user is using from a face photo. Some apps imply they can "see" product effects — this is misleading. | Use the existing routine/product tracking from v1. Correlate scores with logged product changes, not photo analysis. |
 
 ---
 
-## Feature Complexity Notes
+## Feature Complexity Matrix
 
-Complexity ratings are relative to this project's scope (PWA, solo/small team MVP).
+Complexity relative to a solo/small team building on Next.js + Python ML service.
 
-| Feature | Complexity | Key Complexity Drivers |
-|---------|------------|----------------------|
-| Onboarding quiz | Low | Simple form flow. Complexity is in quiz logic (branching by skin type/condition) and mapping answers to routine output. |
-| Routine generation from quiz | Medium | Needs a mapping layer (quiz inputs → product categories → specific recommendations). If rule-based: medium complexity. If ML-based from day one: very high — defer to AI phase. |
-| Symptom logging (daily/weekly) | Low | Simple form + timestamp storage. Hardest part is the logging UX — must be fast and frictionless. |
-| Progress graphs | Medium | Charting library (Recharts, Chart.js, Nivo) is straightforward. Complexity is in data aggregation (weekly avg, smoothing, gap handling when user skips days). |
-| Before/after photo capture + vault | Medium–High | PWA camera API (getUserMedia) works on Android Chrome reliably. iOS Safari has permission quirks. Encrypted storage adds backend complexity. Photo comparison UI (side-by-side slider) is non-trivial. |
-| Lifestyle trigger logging | Low–Medium | Structured log entries with predefined trigger types + free text. Easy to build, hard to make fast enough that users actually do it daily. |
-| Product/routine change tracking | Medium | Needs a structured product log with add/remove/pause actions and timestamps. Products need identity (name, brand, category) — must handle free-text entry gracefully. |
-| Trigger correlation engine | High | Statistical correlation between trigger events and symptom scores over time. Must handle: sparse data, lag effects (24–72 hr), confounded variables (multiple triggers changed same day), missing data. Present results with confidence caveats. |
-| Product-symptom correlation | High | Same challenges as trigger correlation plus product identity normalization. Two users logging "CeraVe Moisturizer" as "cerave moisturizer" and "CeraVe Daily Moisturizing Lotion" must resolve to same product or correlation breaks. |
-| AI personalization engine | Very High | Requires: sufficient data volume per user (~6+ weeks), model inference infrastructure, per-user model isolation, feedback loops to detect when recommendations improve vs. worsen outcomes. Not a single-sprint feature. |
-| Push notifications (PWA) | Low–Medium | Service worker + Push API. iOS requires careful testing (Safari 16.4+ only). Firebase Cloud Messaging is the practical path. Complexity is platform compatibility, not the feature itself. |
-| Encrypted photo storage | Medium–High | AES-256 encryption at rest. Key management: user-derived keys vs. server-managed keys — architectural decision with significant security implications. User-derived keys mean lost password = lost photos (must communicate). |
-| Affiliate link tracking | Low | UTM parameters + click event tracking. Conversion tracking requires affiliate network integration (Impact, ShareASale, etc.) or direct brand partnerships. |
-| Analytics (internal) | Low | PostHog or Mixpanel integration. Tag key events: quiz_completed, log_submitted, graph_viewed, ai_opted_in, affiliate_clicked. |
-| Full data deletion (GDPR/CCPA) | Low–Medium | Must delete: account, logs, photos, AI model data if applicable. Soft-delete with hard purge on schedule is the safe pattern. |
+| Feature | Complexity | Key Drivers | Risk |
+|---------|------------|-------------|------|
+| Face oval overlay + positioning feedback | Medium | MediaPipe WASM bundle size (~4MB), real-time landmark detection at 15+ FPS on mobile, iOS Safari getUserMedia quirks | MediaPipe WASM may have cold-start latency. Test on low-end devices early. |
+| Lighting quality check | Medium | Histogram analysis of video frames, threshold calibration across device cameras, false positive/negative rate tuning | Different phone cameras have different auto-exposure behavior. May need per-device calibration or generous thresholds. |
+| Auto-capture trigger | Medium | Stability detection (face landmarks stable for N frames), candidate selection (best frame from 1-2s window), UX feedback (countdown/progress ring) | Edge case: user with tremor or shaky hands may never trigger stability. Need a manual fallback button. |
+| 4 primary score computation (histogram-based) | High | Color space conversion (RGB to LAB), per-zone histogram extraction, Fitzpatrick-aware normalization, threshold calibration, reproducibility across lighting conditions | This is the core technical risk. Histogram-based scoring is an MVP approach — accuracy ceiling is lower than ML model-based scoring. Design the interface boundary cleanly so the scoring engine can be swapped later. |
+| Glow Score composite | Low | Weighted average of 4 scores, weight tuning, display logic | Straightforward once primary scores exist. |
+| Redness zone map | High | Per-zone extraction from MediaPipe landmarks, redness quantification per zone, SVG face diagram rendering, color mapping | Zone extraction accuracy depends on landmark precision. Forehead/chin boundaries are less precise than eye/nose. |
+| Fine lines trend + age percentile | High | Texture analysis (not just color), rate-of-change calculation, population baseline data sourcing, age normalization | Texture analysis from phone cameras is noisy. Lighting variation is the enemy. May need to defer to v3 if histogram-based approach can't deliver reliable texture signal. |
+| Fitzpatrick type selection | Low | 6-option selector in onboarding, stored in profile, used as input to score normalization | Simple UI, but the downstream impact on score normalization is significant. |
+| Founding Contributors flow | Medium | Conditional onboarding branch for Fitz IV-VI, consent for anonymized data, separate data collection pipeline | UX sensitivity is high — must not feel like "you're excluded." Frame as "you're helping us build something better." |
+| Weekly check-in cadence | Low | Cron-based push notification (extend v1 notification system), check-in state tracking, "next check-in due" indicator | Reuse existing push notification infrastructure from Phase 4. |
+| Score display (tiles + labels + colors) | Medium | 4 score tiles + Glow Score hero, color system, label system, responsive layout, empty states, loading states | This is the new home screen. High design effort, moderate engineering effort. |
+| Score history / trend graph | Medium | Time series queries, Recharts line chart, range switcher, delta indicators | Reuse existing graph infrastructure from Phase 5 (progress graphs). |
+| Photo upload pipeline (async) | Medium | Client-side compression, EXIF strip, upload to storage, Inngest job queue trigger, status polling or push notification on completion | Extend existing photo infrastructure from REQUIREMENTS.md (PHOTO-01 through PHOTO-04). |
+| Home screen redesign | Medium | New layout: Glow Score hero, 4 score tiles, fine lines card, redness zone map, trend mini-graphs, check-in CTA | Significant UI work. This is the "new front door" of the app. |
+| Updated onboarding (Fitz + birth year + concerns + first photo) | Medium | Extend existing quiz flow, add new steps, branch for Founding Contributors, trigger first photo capture at end of onboarding | Must not make onboarding feel long. Keep new steps to 3-4 max. |
 
 ---
 
 ## Feature Dependencies
 
-Build order matters. Features that feed into others must ship earlier.
+Build order matters. Features that feed into others must ship first.
 
 ```
-Account / Auth
-  └── All other features (auth gates everything)
+Fitzpatrick Type Selection (onboarding)
+  └── Score Normalization (scores adjust for skin tone)
+      └── All 4 Primary Scores (Clarity, Redness, Smoothness, Radiance)
 
-Onboarding Quiz
-  └── Routine Generation (quiz output feeds routine)
-      └── Product Recommendations (routine = product list)
-          └── Affiliate Links (products need affiliate URLs)
-          └── Product Tracking (routine is the baseline product log)
+Birth Year Input (onboarding)
+  └── Fine Lines Age-Adjusted Percentile
 
-Symptom Logging
-  └── Progress Graphs (graphs need logging data)
-  └── Trigger Correlation (correlation needs both symptom + trigger data)
-  └── AI Personalization (AI learns from symptom patterns)
+MediaPipe WASM Face Landmarker
+  └── Face Oval Overlay + Positioning Feedback
+  └── Zone Extraction (forehead, cheeks, nose, chin)
+      └── Per-Zone Redness Scoring
+          └── Redness Zone Map visualization
 
-Lifestyle Trigger Logging
-  └── Trigger Correlation (needs both symptom + lifestyle event data)
+getUserMedia + Lighting Check + Positioning Check
+  └── Auto-Capture Trigger
+      └── Photo Upload Pipeline
+          └── Async Score Computation (Python ML service)
+              └── 4 Primary Scores
+                  └── Glow Score (composite)
+                  └── Score Display (tiles + labels + colors)
+                  └── Score History / Trend Graph
+                  └── Weekly Trend Delta indicators
 
-Product / Routine Change Tracking
-  └── Product-Symptom Correlation (needs timestamped product log)
-  └── AI Personalization (AI needs to know what routine was active when)
+Score Display + Score History
+  └── Home Screen Redesign (new layout consuming score data)
 
-Photo Capture + Vault
-  └── Before/After Comparison (needs stored photos)
-  └── AI Personalization (optional: photo signals augment AI input)
+Existing Push Notification System (Phase 4)
+  └── Weekly Check-In Reminder
 
-Trigger Correlation Engine (lifestyle side)
-  └── Unified Trigger View (lifestyle + product in one surface)
-
-Product-Symptom Correlation Engine
-  └── Unified Trigger View (lifestyle + product in one surface)
-  └── Confidence-aware affiliate recommendations
-
-Encrypted Storage
-  └── Photo Vault (photos need encryption)
-  └── AI Personalization data (model data needs isolation)
-
-Push Notifications
-  └── Logging Reminders (reminders drive retention)
-
-Analytics event tracking
-  └── All user-facing features (tags placed at each interaction point)
+Existing Photo Infrastructure (PHOTO-01 to PHOTO-04)
+  └── Photo Upload Pipeline (extend, not rebuild)
 ```
 
-**Critical path for MVP:**
-Auth → Quiz → Routine Output → Symptom Logging → Progress Graphs → Photo Capture
-
-The correlation engines (trigger + product) depend on 4–6 weeks of user data to produce meaningful outputs. They are high-complexity and should be Phase 2 features — build the logging infrastructure in Phase 1 so Phase 2 has data to work with.
-
-AI personalization depends on the correlation engines having run first. It is Phase 3 or later.
+**Critical path:** MediaPipe setup --> Guided capture UI --> Photo upload pipeline --> Score computation --> Score display --> Home screen
 
 ---
 
-## Competitor Gaps (opportunities)
+## UX Patterns from the Ecosystem
 
-What the competitive landscape does poorly — where Glowify can win.
+### Guided Capture Flow (based on Innovatrics DOT, Apple Face ID, passport apps)
 
-| Gap in Market | Competitor Doing It Badly | Glowify Opportunity |
-|---------------|--------------------------|---------------------|
-| Product-level correlation tracking | No major competitor does this. Curology tracks adherence but not which specific products in your routine correlate with flare-ups. | Build structured product log from day 1. Even before the correlation engine exists, capturing this data creates a moat. |
-| Trigger lag detection (24–72 hr) | All competitors that do trigger tracking assume same-day correlation. | Surface lag correlation explicitly. "Flare-ups follow stress by ~48 hours" is a shareable, surprising insight. |
-| Privacy-first AI with full user control | YouCam, PROVEN, Skinsei all use AI but bury data practices. Users discover data sharing after signup. | Lead with privacy as a feature: "Your data trains only your model. Delete anytime." This converts the health-conscious segment that competitors lose. |
-| Honest confidence + uncertainty messaging | Apps typically show bar charts and percentages implying false precision. | Show confidence indicators ("Based on 3 weeks of data — patterns not yet reliable") that build trust over time rather than overclaim early. |
-| Transparent affiliate disclosure | Most skincare apps embed affiliate links without clear disclosure. Increasingly, users notice and write negative reviews. | Disclose affiliate relationships in-product, prominently. "We earn a commission if you buy this — it doesn't affect our recommendation algorithm." Counterintuitively, this increases trust and click conversion. |
-| Medical-grade disclaimer UX | Disclaimers are buried in terms of service. Users feel misled when they realize the app won't diagnose them. | Make the wellness framing part of the product voice, not legal boilerplate. "We help you spot patterns — your dermatologist interprets them." This sets correct expectations and reduces support burden. |
-| Offline logging | Most skincare apps require connectivity to log. Bathroom = weak WiFi sometimes. | PWA service worker enables offline logging with sync-on-connect. Small feature, but meaningful for the daily logging habit. |
+The established pattern is a 4-phase flow:
+
+1. **Permission + Best Practices** — Show tips before camera opens: "Be in a well-lit room, face the light source, hold phone at eye level." Vector animations, not text walls.
+2. **Live Preview with Oval Guide** — Camera feed fills screen (3:4 portrait). Semi-transparent oval overlay. Real-time text feedback: "Move closer," "Center your face," "Turn toward light."
+3. **Stay Still Phase** — When all checks pass, visual indicator (progress ring filling, countdown "3...2...1..."). Collect candidate frames for 1-2 seconds. Select highest quality frame.
+4. **Confirmation** — Show captured photo. "Use this photo?" with retake option. Then trigger async processing.
+
+Key detail: Always provide a **manual capture button** as fallback. Some users (shaky hands, accessibility needs) may never trigger auto-capture stability threshold.
+
+### Score Display (based on Oura 2025 redesign, Whoop, Apple Health)
+
+The established pattern for health score home screens:
+
+- **Hero Score** at top — one big number with color ring (Oura's Readiness Score, Whoop's Recovery %). For Glowify: Glow Score.
+- **Score Shortcuts** below hero — small cards/tiles for sub-scores. Oura shows Readiness, Sleep, Activity, Stress as horizontal scrollable chips. For Glowify: Clarity, Redness, Smoothness, Radiance as 4 tiles.
+- **"One Big Thing"** — Oura's redesign emphasizes surfacing the most important insight, not all data. For Glowify: "Your redness improved 8 points this week" as a highlighted card.
+- **Color signals body state** — Oura uses color to signal states "at a glance." Green = optimal, yellow = fair, red = attention needed. No need to read numbers first.
+- **Trends accessible but not primary** — Trend graphs live one tap away, not on the home screen. Home screen shows direction (arrow + delta), detail screen shows full graph.
+
+### Score Color System (based on health app conventions)
+
+| Tier | Score Range | Color | Label | Semantic |
+|------|------------|-------|-------|----------|
+| Excellent | 85-100 | Green (#22C55E) | Excellent | Keep doing what you're doing |
+| Good | 70-84 | Teal/Light Green (#34D399) | Good | On track |
+| Fair | 50-69 | Yellow/Amber (#F59E0B) | Fair | Room for improvement |
+| Needs Attention | 30-49 | Orange (#F97316) | Needs Attention | Consider changes |
+| Poor | 0-29 | Red (#EF4444) | Poor | Significant concern |
+
+MUST include non-color indicators (icons, patterns, text labels) for accessibility. 12% of men have red-green color deficiency.
+
+### Weekly Check-In Cadence (product opinion, not ecosystem copy)
+
+Most skin analysis apps push daily or even twice-daily scanning (SkinPal does AM/PM). This is wrong for Glowify's audience:
+
+- **Skin changes are weekly, not daily.** A daily score would show noise, not signal, creating anxiety.
+- **Target users have skin conditions.** Daily photo-taking of acne/rosacea can worsen body image issues.
+- **Weekly cadence matches routine adjustment cycles.** Skincare products take 2-4 weeks to show effect. Weekly check-ins align with this reality.
+
+---
+
+## MVP Recommendation
+
+### Must ship in v2.0:
+
+1. **Guided photo capture** (oval overlay, positioning feedback, lighting check, auto-capture with manual fallback) — this is the entry point for the entire feature set
+2. **4 primary scores** (Clarity, Redness, Smoothness, Radiance) with histogram-based computation — the core value proposition
+3. **Glow Score** (composite) — the headline number
+4. **Score display** (tiles, labels, colors, delta from last check-in) — what users see and share
+5. **Fitzpatrick type selection** in onboarding — required for score normalization accuracy
+6. **Weekly check-in cadence** with push reminder — the retention mechanism
+7. **Score history graph** — proof that tracking works over time
+
+### Should ship in v2.0 if feasible:
+
+8. **Redness zone map** — high-impact differentiator, screenshot-worthy, but complex
+9. **Founding Contributors flow** for Fitzpatrick IV-VI — trust and inclusivity signal
+10. **Updated onboarding** (birth year, skin concerns, first photo capture) — better first experience
+
+### Defer to v2.1 or v3.0:
+
+11. **Fine lines trend + age-adjusted percentile** — requires reliable texture analysis from phone cameras, which histogram-based approach may not deliver. Research needed.
+12. **Score-to-routine correlation** — requires 6+ weeks of score data and a correlation engine. The data schema should support this from day one, but the feature ships later.
+13. **Before/after photo comparison** — needs lighting normalization and alignment that the MVP scoring pipeline may not yet deliver reliably.
 
 ---
 
 ## Sources
 
-**Confidence note:** Web research tools were unavailable in this session. All findings are based on training data (knowledge cutoff mid-2025) covering:
-
-- Curology product and feature set (how-it-works flow, dermatologist consultation model)
-- PROVEN Skincare (50+ question quiz, personalization algorithm claims)
-- Think Dirty (ingredient scanner, product database model)
-- SkinVision (AI mole/skin analysis, accuracy controversy)
-- YouCam Makeup (AR try-on, AI skin analysis, data practices)
-- Prose (subscription-first, haircare personalization applied to skin patterns)
-- Skinsei (lifestyle trigger quiz, subscription routine)
-- Kiehl's Apothecary (retail-adjacent quiz with brand lock-in)
-- General health tracking app UX research (MyFitnessPal, Cara app for IBS/skin)
-- PWA capability landscape (camera API, push notifications, offline, iOS Safari constraints)
-- GDPR/CCPA data deletion requirements for health apps
-
-**Validation recommended before roadmap lock:**
-- Verify current iOS Safari PWA push notification support status (changed rapidly 2023–2024)
-- Check App Store review policies if PWA wrapper (Capacitor) is ever considered
-- Validate affiliate network options (Impact, ShareASale, direct brand deals) for skincare vertical
-- User interviews with acne/rosacea/eczema sufferers to validate the product-correlation tracking assumption (HIGH priority — this is the core differentiator and should be validated before engineering investment)
+- [Oura App Redesign Blog Post](https://ouraring.com/blog/new-app-design/) — Score display UI, Today/Vitals/My Health tabs, color signaling system
+- [Innovatrics DOT Face Auto Capture](https://developers.innovatrics.com/digital-onboarding/docs/functionalities/face/auto-capture/) — Auto-capture quality checks, stay-still phase, oval overlay UX
+- [MediaPipe Face Mesh (GitHub)](https://github.com/google-ai-edge/mediapipe/blob/master/docs/solutions/face_mesh.md) — 468 landmark face mesh, WASM browser support
+- [SkinPal AI](https://skinpalai.app/) — Zone-by-zone analysis, 6 metric scoring, AM/PM check-in model
+- [Derma AI](https://getdermaai.com/) — 0-100 scoring per category, 9 skin metrics
+- [haut.ai Face Analysis 3.0](https://haut.ai/product/face-skin-analysis) — Professional skin analysis scoring platform
+- [Dermalogica Face Mapping](https://www.dermalogica.com/pages/face-mapping) — Zone-based skin analysis concept
+- [UXmatters: Color Psychology in Health Apps](https://www.uxmatters.com/mt/archives/2024/07/leveraging-the-psychology-of-color-in-ux-design-for-health-and-wellness-apps.php) — Green/yellow/red health score conventions, accessibility requirements
+- [Oura App Redesign (Tech Between the Lines)](https://www.techbetweenthelines.com/oura-rings-major-app-redesign-and-cumulative-stress-feature-now-rolling-out/) — Cumulative Stress, Sleep Debt visualization patterns
+- [Fitzpatrick Scale Hex Codes](https://www.arhfoundation.org/fitzpatrick-scale-hex-rgb-codes) — Color values for Fitzpatrick type UI
+- [Apple HKFitzpatrickSkinType](https://developer.apple.com/documentation/healthkit/hkfitzpatrickskintype) — Apple's Fitzpatrick type enum (precedent for apps collecting this)
