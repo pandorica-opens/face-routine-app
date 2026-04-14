@@ -1,16 +1,16 @@
 ---
 gsd_state_version: 1.0
 milestone: v2.0
-milestone_name: The following phases were moved out of v1.0 MVP scope
-status: Defining requirements
-last_updated: "2026-04-14T09:06:37.121Z"
+milestone_name: UX Pivot + CV Skin Scoring
+status: Planning
+last_updated: "2026-04-14T12:00:00.000Z"
 last_activity: 2026-04-14
 progress:
-  total_phases: 5
-  completed_phases: 4
-  total_plans: 27
-  completed_plans: 27
-  percent: 100
+  total_phases: 0
+  completed_phases: 0
+  total_plans: 0
+  completed_plans: 0
+  percent: 0
 ---
 
 # Glowify — Project State
@@ -20,23 +20,24 @@ progress:
 See: `.planning/PROJECT.md` (updated 2026-04-14)
 
 **Core value:** Progress tracking — ML-scored evidence that skin is improving through weekly photo check-ins and 4 primary scores.
-**Current focus:** Defining v2.0 requirements
+**Current focus:** Planning v2.0 milestone
 
 ## Current Position
 
-Phase: 5
-Plan: Not started
-Status: Defining requirements
+Phase: TBD (v2.0 not yet roadmapped)
+Plan: N/A
+Status: Planning
 Last activity: 2026-04-14
 
 ## Accumulated Context
 
 ### From v1.0
 
-- Phases 1-4 complete (auth, quiz, routine, logging). Phase 5 (progress graphs) and Phase 4 plan 07 still pending.
+- Phases 1-4 complete (auth, quiz, routine, logging). Phase 5 (progress graphs) deferred to v2.
 - Stack: Next.js 16.2, Drizzle + Neon, Better Auth, Serwist PWA, PostHog cookieless, Dexie.js offline
-- Dark mode fully themed, auth sign-up working, missing DB tables (session/account/verification) created manually
+- Dark mode fully themed, auth sign-up working
 - Password reset enabled with console logging (no email provider yet)
+- Phase 4 UI (form-heavy sliders) being replaced by activity feed + CV scoring in v2
 
 ### Key Decisions Locked
 
@@ -47,11 +48,11 @@ Last activity: 2026-04-14
 - **PWA tooling:** Serwist
 - **Analytics:** PostHog cookieless mode
 - **Offline:** Dexie.js IndexedDB + manual sync queue
-- **New for v2.0:** Python ML service (Modal), Inngest job queue, Upstash Redis
+- **New for v2.0:** Python ML service (Modal), Inngest job queue, activity feed UX model
 
 ## Next Action
 
-Define requirements, then create roadmap.
+Run `/gsd-new-milestone` to define v2.0 phases and requirements.
 
 ---
-*Last updated: 2026-04-14 after milestone v2.0 start*
+*Last updated: 2026-04-14 after v1.0 milestone completion*
