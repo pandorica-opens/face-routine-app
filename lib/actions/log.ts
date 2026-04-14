@@ -240,57 +240,60 @@ export async function editLog(rawInput: unknown): Promise<LogResult> {
   const logGroupDateObj = new Date(logGroupDate);
   const loggedAt = new Date(loggedAtStr);
 
-  // 3. Ownership check (T-04-09): verify user owns this log session
-  const existing = await db
-    .select({ id: symptomLog.id })
-    .from(symptomLog)
-    .where(and(eq(symptomLog.loggedAt, logGroupDateObj), eq(symptomLog.userId, userId)))
-    .limit(1);
+  // 3-5. Atomic: ownership check + delete + re-insert in a single transaction
+  return await db.transaction(async (tx) => {
+    // Ownership check (T-04-09): verify user owns this log session
+    const existing = await tx
+      .select({ id: symptomLog.id })
+      .from(symptomLog)
+      .where(and(eq(symptomLog.loggedAt, logGroupDateObj), eq(symptomLog.userId, userId)))
+      .limit(1);
 
-  if (existing.length === 0) {
-    return { success: false, error: 'Not found' };
-  }
+    if (existing.length === 0) {
+      return { success: false as const, error: 'Not found' };
+    }
 
-  // 4. Delete existing entries for this logGroupDate + userId
-  await db
-    .delete(symptomLog)
-    .where(and(eq(symptomLog.loggedAt, logGroupDateObj), eq(symptomLog.userId, userId)));
+    // Delete existing entries for this logGroupDate + userId
+    await tx
+      .delete(symptomLog)
+      .where(and(eq(symptomLog.loggedAt, logGroupDateObj), eq(symptomLog.userId, userId)));
 
-  await db
-    .delete(triggerLog)
-    .where(and(eq(triggerLog.loggedAt, logGroupDateObj), eq(triggerLog.userId, userId)));
+    await tx
+      .delete(triggerLog)
+      .where(and(eq(triggerLog.loggedAt, logGroupDateObj), eq(triggerLog.userId, userId)));
 
-  // 5. Re-insert new entries (same as submitLog)
-  for (const symptom of symptoms) {
-    await db
-      .insert(symptomLog)
-      .values({
-        id: symptom.id,
-        userId,
-        loggedAt,
-        condition: symptom.condition,
-        severity: symptom.severity,
-        bodyRegion: symptom.bodyRegion ?? null,
-        notes: notes ?? null,
-      })
-      .onConflictDoNothing();
-  }
+    // Re-insert new entries
+    for (const symptom of symptoms) {
+      await tx
+        .insert(symptomLog)
+        .values({
+          id: symptom.id,
+          userId,
+          loggedAt,
+          condition: symptom.condition,
+          severity: symptom.severity,
+          bodyRegion: symptom.bodyRegion ?? null,
+          notes: notes ?? null,
+        })
+        .onConflictDoNothing();
+    }
 
-  for (const trigger of triggers) {
-    await db
-      .insert(triggerLog)
-      .values({
-        id: trigger.id,
-        userId,
-        loggedAt,
-        triggerType: trigger.triggerType,
-        triggerValue: trigger.triggerValue,
-        quantity: trigger.quantity ?? null,
-      })
-      .onConflictDoNothing();
-  }
+    for (const trigger of triggers) {
+      await tx
+        .insert(triggerLog)
+        .values({
+          id: trigger.id,
+          userId,
+          loggedAt,
+          triggerType: trigger.triggerType,
+          triggerValue: trigger.triggerValue,
+          quantity: trigger.quantity ?? null,
+        })
+        .onConflictDoNothing();
+    }
 
-  return { success: true };
+    return { success: true as const };
+  });
 }
 
 // Schema for deleteLog input
@@ -318,26 +321,26 @@ export async function deleteLog(rawInput: unknown): Promise<LogResult> {
   const userId = session.user.id;
   const logGroupDateObj = new Date(parsed.data.logGroupDate);
 
-  // 3. Ownership check (T-04-09): verify user owns this log session
-  const existing = await db
-    .select({ id: symptomLog.id })
-    .from(symptomLog)
-    .where(and(eq(symptomLog.loggedAt, logGroupDateObj), eq(symptomLog.userId, userId)))
-    .limit(1);
+  // 3-5. Atomic: ownership check + deletes in a single transaction
+  return await db.transaction(async (tx) => {
+    const existing = await tx
+      .select({ id: symptomLog.id })
+      .from(symptomLog)
+      .where(and(eq(symptomLog.loggedAt, logGroupDateObj), eq(symptomLog.userId, userId)))
+      .limit(1);
 
-  if (existing.length === 0) {
-    return { success: false, error: 'Not found' };
-  }
+    if (existing.length === 0) {
+      return { success: false as const, error: 'Not found' };
+    }
 
-  // 4. Delete symptomLog entries
-  await db
-    .delete(symptomLog)
-    .where(and(eq(symptomLog.loggedAt, logGroupDateObj), eq(symptomLog.userId, userId)));
+    await tx
+      .delete(symptomLog)
+      .where(and(eq(symptomLog.loggedAt, logGroupDateObj), eq(symptomLog.userId, userId)));
 
-  // 5. Delete triggerLog entries
-  await db
-    .delete(triggerLog)
-    .where(and(eq(triggerLog.loggedAt, logGroupDateObj), eq(triggerLog.userId, userId)));
+    await tx
+      .delete(triggerLog)
+      .where(and(eq(triggerLog.loggedAt, logGroupDateObj), eq(triggerLog.userId, userId)));
 
-  return { success: true };
+    return { success: true as const };
+  });
 }

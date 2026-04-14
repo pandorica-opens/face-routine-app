@@ -40,6 +40,8 @@ export function LogDatePicker({ date, onDateChange }: LogDatePickerProps) {
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id="log-date"
+          type="button"
           variant="outline"
           className="min-h-[44px] w-full justify-start gap-2 text-left font-normal"
           aria-label={`Selected date: ${formatDisplayDate(date)}. Tap to change.`}

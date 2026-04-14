@@ -24,6 +24,14 @@ vi.mock('@/lib/db', () => ({
     insert: (table: unknown) => mockInsert(table),
     select: () => mockSelect(),
     delete: (table: unknown) => mockDelete(table),
+    transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      const tx = {
+        insert: (table: unknown) => mockInsert(table),
+        select: () => mockSelect(),
+        delete: (table: unknown) => mockDelete(table),
+      };
+      return fn(tx);
+    },
   },
 }));
 

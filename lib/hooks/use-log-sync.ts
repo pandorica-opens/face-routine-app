@@ -61,12 +61,12 @@ export function useLogSync(userId: string) {
       });
 
       if (response.ok) {
-        // Mark all flushed entries as synced
+        const { syncedIds } = await response.json();
+        // Only mark entries the server actually persisted
         await offlineDb.pendingSyncLogs
           .where('id')
-          .anyOf(ids)
+          .anyOf(syncedIds)
           .modify({ synced: true });
-        setPendingCount(0);
       }
       // On error: silently catch — entries remain in queue for next flush attempt
     } catch {
