@@ -1,508 +1,575 @@
-# Stack Research: Glowify
+# Technology Stack
 
-**Researched:** 2026-04-09
-**Mode:** Ecosystem
-**Overall confidence:** MEDIUM-HIGH (core framework HIGH via official docs; supporting libraries MEDIUM via training data + partial verification)
-
----
-
-## Frontend
-
-### Framework: Next.js 16.2 (App Router)
-
-**Recommendation:** Next.js with the App Router. Not Remix, not Vite SPA, not Create React App.
-
-**Why:**
-- Current stable version is 16.2 (released March 25, 2026), confirmed via nextjs.org/blog
-- Turbopack is now the stable default bundler — ~400% faster dev startup, ~50% faster rendering than webpack
-- React Compiler (automatic memoization) is stable as of Next.js 16 — eliminates manual `useMemo`/`useCallback` for most cases
-- React 19.2 support — Server Actions, `use()` hook, async transitions
-- Built-in PWA guide in official docs (`/docs/app/guides/progressive-web-apps`)
-- Server Components allow keeping AI API keys, DB queries, and sensitive logic server-side without a separate backend process
-- Next.js Server Actions replace many REST endpoints for mutations — reduces boilerplate significantly for a greenfield app
-- Vercel deployment is frictionless; Neon and Vercel Blob integrate via Marketplace with env var injection
-
-**Confidence:** HIGH — verified via official nextjs.org/blog
-
-```bash
-npx create-next-app@latest glowify --typescript --tailwind --app
-```
+**Project:** Glowify v2.0 ML Skin Scoring Pipeline
+**Researched:** 2026-04-13
+**Scope:** NEW additions only. Existing stack (Next.js 16.2, Drizzle, Neon, Better Auth, Serwist, PostHog, Tailwind v4, shadcn/ui, Recharts, Dexie.js) is validated and NOT re-researched.
 
 ---
 
-### UI Styling: Tailwind CSS v4.0
-
-**Recommendation:** Tailwind CSS v4.0. Not v3 (it's the previous major). Not CSS Modules. Not styled-components.
-
-**Why:**
-- v4.0 released January 22, 2025 — stable, production-ready
-- CSS-first configuration (no `tailwind.config.js` required) — cleaner project root
-- 3.78x faster full builds, 182x faster incremental rebuilds versus v3.4
-- Built-in container queries — critical for mobile-first responsive components in a PWA
-- First-party Vite plugin and PostCSS plugin — integrates cleanly with Next.js/Turbopack
-
-**Confidence:** HIGH — verified via tailwindcss.com/blog/tailwindcss-v4
-
-```bash
-npm install tailwindcss @tailwindcss/postcss
-```
-
----
-
-### UI Components: shadcn/ui
-
-**Recommendation:** shadcn/ui. Not Chakra UI. Not MUI. Not Radix directly.
-
-**Why:**
-- Copy-paste component model — you own the code, no runtime dependency to update or break
-- Built on Radix UI primitives (accessibility) + Tailwind CSS — matches our stack exactly
-- Includes chart components built on Recharts (area charts, line charts) — directly serves the symptom severity graphing feature
-- Active community, widely adopted in 2024-2025 TypeScript/Next.js projects
-- Does NOT add bundle weight for unused components
-
-**Confidence:** MEDIUM — based on training data + ecosystem knowledge; shadcn/ui does not have a traditional versioned release
-
-```bash
-npx shadcn@latest init
-npx shadcn@latest add chart card button input form
-```
-
----
-
-### State Management: Zustand (client) + TanStack Query v5 (server state)
-
-**Recommendation:** Split state concern cleanly. Zustand for ephemeral client-only state (quiz progress, UI state, photo capture flow). TanStack Query for all server data (routine, tracking entries, user profile).
-
-**Why Zustand over Redux:**
-- Zero boilerplate — a store is 10 lines, not 5 files
-- No Provider wrapper needed (uses module-level store)
-- TypeScript-first design
-- ~5KB gzipped
-
-**Why TanStack Query over SWR or manual fetch:**
-- Background refetching, cache invalidation, and optimistic updates out of the box
-- Mutation hooks with rollback — critical for the offline/optimistic tracking entry pattern
-- First-class support for Next.js App Router (v5 ships a `@tanstack/react-query` adapter)
-- DevTools included
-
-**Confidence:** MEDIUM — based on training data; ecosystem consensus strongly favors this pairing as of 2025
-
-```bash
-npm install zustand @tanstack/react-query @tanstack/react-query-devtools
-```
-
----
-
-### Data Visualization: shadcn/ui Charts (Recharts)
-
-**Recommendation:** Use the chart components that ship with shadcn/ui (built on Recharts). Do not add a separate charting library.
-
-**Why:**
-- shadcn/ui ships Area, Line, Bar, Radar charts — covers symptom severity trends, trigger correlation heat maps
-- Recharts is SVG-based, accessible, and composable
-- Avoids dependency sprawl — one charting library, not two
-
-**Confidence:** MEDIUM — shadcn/ui chart components confirmed via ui.shadcn.com/charts (docs exist); Recharts as underlying dependency is well-established
-
----
-
-### Form Handling: React Hook Form + Zod
-
-**Recommendation:** React Hook Form for form state, Zod for schema validation. Use `@hookform/resolvers` to connect them.
-
-**Why:**
-- React Hook Form avoids controlled-component re-renders — critical for the multi-step quiz UX
-- Zod schemas are reusable for API validation (tRPC/Server Actions input parsing) — define once, validate everywhere
-- shadcn/ui Form components are pre-built around React Hook Form
-
-**Confidence:** MEDIUM — industry standard pairing, widely documented
-
-```bash
-npm install react-hook-form zod @hookform/resolvers
-```
-
----
-
-## Backend / API
-
-### Pattern: Next.js Server Actions + Route Handlers
-
-**Recommendation:** Use Next.js Server Actions as the primary mutation layer. Use Route Handlers (API routes) only for: webhooks, affiliate link redirect tracking, and the AI photo analysis endpoint.
-
-**Why Server Actions over tRPC or a separate Express/Hono server:**
-- Zero additional infrastructure — runs inside Next.js, deploys to Vercel Functions automatically
-- Type-safe by default when called from Server or Client Components — no manual endpoint typing
-- Works seamlessly with React 19 `useActionState` for progressive enhancement
-- Eliminates an entire API layer for a greenfield project of this scope
-- tRPC adds value when you have a truly separate API server with multiple clients — not the case here
-
-**When to use Route Handlers instead of Server Actions:**
-- Affiliate link click tracking (GET `/api/track/[affiliateId]` → redirect)
-- AI analysis endpoint (POST `/api/analyze-photo`) — needs streaming response
-- Webhook receivers (Stripe if monetized later)
-
-**Confidence:** HIGH — Next.js 16 official docs and blog confirm Server Actions are stable and the recommended mutation pattern for App Router
-
----
-
-### Validation: Zod (shared frontend/backend)
-
-Define Zod schemas once in a `/lib/schemas/` directory. Import in Server Actions for input validation. Import in React Hook Form resolvers for client validation. Single source of truth.
-
----
-
-## Database
-
-### Primary Database: Neon (serverless PostgreSQL)
-
-**Recommendation:** Neon. Not PlanetScale (MySQL, deprecated free tier). Not Supabase DB. Not SQLite. Not Vercel Postgres (sunset December 2024).
-
-**Why Neon over alternatives:**
-- Vercel Postgres was sunset in December 2024 and all existing databases migrated to Neon — confirmed via vercel.com/docs/postgres
-- Neon is the official Vercel Marketplace recommended Postgres provider
-- Serverless/autoscaling — scales to zero when not in use (important for early-stage startup cost control)
-- Branch-based development workflow — create a database branch per PR for safe schema migrations
-- Standard PostgreSQL — no vendor-specific query language lock-in
-
-**Why PostgreSQL over MongoDB or other NoSQL:**
-- Symptom tracking data is highly relational: users → tracking_entries → symptoms → triggers → products
-- Correlation queries (trigger analysis) are dramatically simpler with SQL JOINs than document-based lookup
-- PostgreSQL's JSONB column handles flexible quiz response storage without a separate schema migration
-
-**Confidence:** HIGH for "use Neon" (confirmed Vercel Postgres is sunset, Neon is the replacement). MEDIUM for "PostgreSQL is right" (well-established for relational health data, but not directly verified via docs this session).
-
----
-
-### ORM: Drizzle ORM
-
-**Recommendation:** Drizzle ORM. Not Prisma. Not raw `pg`.
-
-**Why Drizzle over Prisma:**
-- Drizzle runs in Vercel Edge Runtime and Serverless Functions without connection pool issues — Prisma requires a connection pooler (PgBouncer/Prisma Accelerate) for serverless, which is extra infrastructure
-- Drizzle schema is TypeScript-first: you write schema as TS code, not a Prisma SDL, so it's easier to colocate with Zod schemas
-- Drizzle's query builder produces SQL you can read and debug directly
-- Much smaller runtime footprint (~30KB vs Prisma's ~300KB query engine)
-- Neon has first-class Drizzle integration docs
-
-**Why not raw `pg`:**
-- No type safety on query results
-- Manual migration management
-
-**Confidence:** MEDIUM — based on training data and ecosystem trends (Drizzle adoption grew significantly in 2024-2025). Prisma's serverless limitation is well-documented but versions may have changed.
-
-```bash
-npm install drizzle-orm @neondatabase/serverless
-npm install -D drizzle-kit
-```
-
----
-
-## Auth
-
-### Authentication: Better Auth
-
-**Recommendation:** Better Auth. Not Clerk. Not Auth.js/NextAuth v5.
-
-**Why Better Auth over Clerk:**
-- Clerk charges per MAU — for a wellness app with retention, costs scale with success
-- Better Auth is open-source, self-hosted — zero per-user auth cost
-- Better Auth stores sessions in YOUR database (Neon) — you own all user data, which matters for a health app where data deletion and portability are legal requirements (GDPR, CCPA)
-- First-class Drizzle ORM adapter — schema tables generated automatically
-- Supports: Email/password, Google OAuth, Apple OAuth, magic links, MFA — covers all Glowify auth requirements
-
-**Why Better Auth over Auth.js v5 (NextAuth):**
-- Better Auth has a more complete feature set out of the box (organizations, two-factor, session management)
-- Auth.js v5 is still officially in "beta/RC" status as of training data cutoff; verify stability before choosing
-- Better Auth has explicit Next.js App Router support with middleware helpers
-
-**Caveat:** Better Auth is a newer library (emerged 2024). If it proves unstable during Phase 1 research, fall back to Auth.js v5 — it is more battle-tested with a larger community.
-
-**Confidence:** MEDIUM — based on training data. Recommend verifying Better Auth's current version and stability against its GitHub releases before committing.
-
-```bash
-npm install better-auth
-```
-
----
-
-## Storage (Photos / Encrypted)
-
-### Photo Storage: Vercel Blob (Private Mode)
-
-**Recommendation:** Vercel Blob in private storage mode. Not AWS S3 directly. Not Cloudflare R2 (adds infra complexity). Not Supabase Storage.
-
-**Why Vercel Blob:**
-- AES-256 encryption at rest — confirmed via vercel.com/docs/vercel-blob/security
-- Private storage mode: files are inaccessible without a valid auth token; delivered only through Vercel Functions where you enforce your own auth logic
-- Hard-to-guess URLs with `addRandomSuffix: true` — defense in depth
-- Backed by AWS S3 (99.999999999% durability, 99.99% availability) — confirmed via Vercel docs
-- Integrates with Vercel project via Marketplace — env vars injected automatically
-- Multipart upload support for large photo files
-- 20 global regions for data residency compliance
-
-**Client-Side Encryption (additional layer for before/after photos):**
-Vercel Blob provides server-side AES-256 encryption. For the before/after photo vault, add client-side encryption before upload using the Web Crypto API (`window.crypto.subtle`) — encrypt with a key derived from the user's session. This ensures photos are encrypted at the client before leaving the device, giving users provable privacy even from the server operator.
+## Recommended Stack Additions
+
+### 1. In-Browser Face Detection: MediaPipe Tasks Vision (WASM)
+
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| `@mediapipe/tasks-vision` | 0.10.34 | Face landmark detection in browser via WASM | Google's official face landmarker, runs entirely client-side, no server round-trip for face overlay |
+
+**Why this package specifically:**
+- The older `@mediapipe/face_mesh` package is legacy. Google migrated to `@mediapipe/tasks-vision` which bundles Face Landmarker, Face Detector, and other vision tasks in a single WASM-powered package
+- Returns 478 face landmarks — sufficient for zone extraction (forehead, cheeks, chin, nose)
+- Runs at 30+ FPS on modern mobile devices — enables real-time face overlay during photo capture
+- No server dependency — face detection happens before upload, reducing pipeline latency
+
+**Next.js App Router integration pattern:**
+- MUST use dynamic import with `ssr: false` — WASM modules cannot run server-side
+- Load the WASM model files from CDN (`cdn.jsdelivr.net/npm/@mediapipe/tasks-vision`) or self-host in `/public/wasm/`
+- Self-hosting is recommended for PWA offline support (precache WASM files via Serwist)
+- Wrap in a client component (`'use client'`) that initializes `FaceLandmarker` on mount
 
 ```typescript
-// Pattern: encrypt before upload
-const key = await deriveKeyFromSession(sessionToken);
-const encrypted = await window.crypto.subtle.encrypt(
-  { name: 'AES-GCM', iv },
-  key,
-  photoArrayBuffer
+// components/camera/face-detector.tsx
+'use client';
+import { FaceLandmarker, FilesetResolver } from '@mediapipe/tasks-vision';
+
+// Initialize once, reuse across renders
+let faceLandmarker: FaceLandmarker | null = null;
+
+async function initFaceLandmarker() {
+  const vision = await FilesetResolver.forVisionTasks(
+    '/wasm/vision' // self-hosted WASM files
+  );
+  faceLandmarker = await FaceLandmarker.createFromOptions(vision, {
+    baseOptions: {
+      modelAssetPath: '/models/face_landmarker.task',
+      delegate: 'GPU', // Use WebGL when available
+    },
+    runningMode: 'VIDEO',
+    numFaces: 1,
+    outputFacialTransformationMatrixes: true,
+  });
+}
+```
+
+**WASM file sizes (important for PWA):**
+- `vision_wasm_internal.wasm`: ~4.5MB
+- `face_landmarker.task` model: ~5.8MB
+- Total: ~10.3MB — precache via Serwist but load lazily (not on app boot)
+
+**Confidence:** HIGH — npm package verified at 0.10.34 (published April 2026), Google AI Edge official package
+
+```bash
+npm install @mediapipe/tasks-vision@0.10.34
+```
+
+---
+
+### 2. Serverless GPU Inference: Modal
+
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| `modal` (Python SDK) | 1.4.1 | Serverless Python GPU functions for skin scoring | Custom code deployment, 2-4s cold starts, scale-to-zero, per-second billing |
+
+**Use Modal. Not Replicate.**
+
+**Comparison: Modal vs Replicate**
+
+| Criterion | Modal | Replicate |
+|-----------|-------|-----------|
+| **Deployment model** | Decorate Python function, `modal deploy` | Build cog Docker image, push via CLI/UI |
+| **Custom code flexibility** | Full — any Python code, custom dependencies | Limited — must conform to cog Predictor interface |
+| **Cold start** | 2-4 seconds (gVisor VMs + FUSE filesystem) | 8-15 seconds (Docker-based) |
+| **GPU pricing (T4)** | ~$0.59/hr per-second billing | ~$0.55/hr but per-prediction billing, less transparent |
+| **Scale to zero** | Yes — no idle charges | Yes — but cold start penalty is worse |
+| **Python integration** | Native — write functions in Python, deploy from CLI | Requires cog framework abstraction layer |
+| **Custom image processing** | Ideal — install OpenCV, scikit-image, numpy directly | Possible but cog adds friction |
+| **Vendor risk** | Independent, well-funded startup | Acquired by Cloudflare — pricing/roadmap uncertain |
+| **Starter free tier** | $30/month free credits | Pay-per-prediction, no credits |
+
+**Why Modal wins for Glowify's use case:**
+1. **Custom histogram scoring, not a pre-trained model** — Glowify's ML pipeline is custom Python (OpenCV + numpy + scikit-image for color analysis). Modal lets you write and deploy this as a decorated Python function. Replicate's cog framework is optimized for wrapping existing ML models, not custom image processing pipelines.
+2. **2-4s cold starts vs 8-15s** — Weekly photo check-ins are bursty (users upload once/week). Cold start matters because the function will frequently be cold.
+3. **Cloudflare acquired Replicate** — Introduces real uncertainty about pricing changes and roadmap direction. Modal is independently operated.
+4. **No GPU needed for MVP** — Histogram-based scoring (color analysis, not deep learning) can run on CPU-only Modal functions at $0.03/hr. GPU reserved for future SegFormer fine-tuning.
+
+**Modal deployment pattern for Glowify:**
+
+```python
+# ml/scoring.py
+import modal
+
+app = modal.App("glowify-scoring")
+
+image = modal.Image.debian_slim(python_version="3.12").pip_install(
+    "opencv-python-headless==4.10.0.84",
+    "numpy==2.1.0",
+    "scikit-image==0.24.0",
+    "Pillow==11.0.0",
+)
+
+@app.function(image=image, cpu=2, memory=2048)  # CPU-only for histogram scoring
+def score_skin(image_bytes: bytes, zones: dict, fitzpatrick_type: int) -> dict:
+    """Compute 4 primary scores from face zone crops."""
+    import cv2
+    import numpy as np
+    # ... histogram analysis in LAB color space
+    return {
+        "clarity": 0.82,
+        "redness": 0.45,
+        "smoothness": 0.71,
+        "radiance": 0.68,
+        "glow_score": 0.67,
+    }
+
+@app.function(image=image, cpu=2, memory=2048)
+@modal.web_endpoint(method="POST")
+def analyze_photo(request: dict) -> dict:
+    """HTTP endpoint called by Inngest job."""
+    # Download image from Vercel Blob signed URL
+    # Extract zones using landmark coordinates
+    # Run scoring
+    # Return scores
+    pass
+```
+
+**Integration with Next.js:**
+- Modal exposes web endpoints (HTTPS) — call from Inngest job steps via `fetch()`
+- No SDK needed on the Next.js side — pure HTTP API
+- Auth: Use Modal's `modal.Secret` for API keys, validate requests with a shared secret
+
+**Confidence:** HIGH — Modal SDK 1.4.1 verified on PyPI (March 2026), pricing verified via modal.com/pricing, cold start claims verified via modal.com/docs/guide/cold-start
+
+---
+
+### 3. Job Queue: Inngest
+
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| `inngest` | 4.2.1 | Durable async workflow orchestration | Event-driven step functions, 50K free runs/month, native Next.js App Router support |
+
+**Use Inngest. Not Trigger.dev.**
+
+**Comparison: Inngest vs Trigger.dev**
+
+| Criterion | Inngest | Trigger.dev |
+|-----------|---------|-------------|
+| **Architecture** | Event-driven step functions | Task-based job runner |
+| **Free tier** | 50,000 runs/month | 1,000 runs/month |
+| **Step-level retry** | Yes — retry failed step only, not entire workflow | No — retries entire task |
+| **Sleep/delay** | Native — `step.sleep("1h")` between steps | Supported but less ergonomic |
+| **Next.js integration** | Single route handler at `/api/inngest` | Requires separate worker process or tunnel |
+| **Self-hosting** | Open-source server available | Open-source (Apache 2.0) |
+| **Vercel integration** | Official Vercel Marketplace integration | Supported but not first-party |
+| **Fan-out** | Native `step.sendEvent()` for parallel work | Manual implementation |
+| **Paid pricing** | $25/mo + usage | $20/mo for 10K runs |
+
+**Why Inngest wins for Glowify:**
+1. **50x more free runs** — 50K vs 1K on free tier. A photo scoring pipeline with ~1000 weekly active users doing 1 photo/week = ~4K runs/month easily fits in free tier.
+2. **Step-level retry is critical** — The photo scoring pipeline has 3+ steps (download image, call Modal, save scores to DB). If Modal times out, Inngest retries only the Modal call, not the entire workflow. Trigger.dev retries the whole task.
+3. **Native Next.js App Router support** — Single route handler, no separate worker process. Trigger.dev requires a tunnel for local dev or a separate deployed worker.
+4. **Event-driven model fits photo uploads** — User uploads photo -> emit `photo/uploaded` event -> Inngest function triggers automatically.
+
+**Inngest pipeline for photo scoring:**
+
+```typescript
+// inngest/functions/score-photo.ts
+import { inngest } from '@/inngest/client';
+
+export const scorePhoto = inngest.createFunction(
+  {
+    id: 'score-photo',
+    retries: 3,
+    concurrency: { limit: 10 }, // Don't overwhelm Modal
+  },
+  { event: 'photo/uploaded' },
+  async ({ event, step }) => {
+    const { photoId, userId, blobUrl, landmarks } = event.data;
+
+    // Step 1: Generate signed URL for Modal to download
+    const signedUrl = await step.run('generate-signed-url', async () => {
+      return generateSignedBlobUrl(blobUrl);
+    });
+
+    // Step 2: Call Modal scoring endpoint
+    const scores = await step.run('call-modal-scoring', async () => {
+      const res = await fetch(process.env.MODAL_SCORING_URL!, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${process.env.MODAL_SECRET}` },
+        body: JSON.stringify({ signedUrl, landmarks, fitzpatrickType: event.data.fitzpatrickType }),
+      });
+      if (!res.ok) throw new Error(`Modal scoring failed: ${res.status}`);
+      return res.json();
+    });
+
+    // Step 3: Save scores to Neon
+    await step.run('save-scores', async () => {
+      await db.insert(skinScores).values({
+        userId,
+        photoId,
+        clarity: scores.clarity,
+        redness: scores.redness,
+        smoothness: scores.smoothness,
+        radiance: scores.radiance,
+        glowScore: scores.glow_score,
+        scoredAt: new Date(),
+      });
+    });
+
+    // Step 4: Cache latest scores in Upstash Redis
+    await step.run('cache-scores', async () => {
+      await redis.set(`scores:${userId}:latest`, JSON.stringify(scores), { ex: 86400 });
+    });
+
+    return { success: true, scores };
+  }
 );
-await put(`photos/${userId}/${photoId}.enc`, encrypted, { access: 'private' });
 ```
 
-**Why not Supabase Storage:**
-- Would require adopting Supabase for auth + DB too (it's a platform, not just storage)
-- Adds vendor coupling for a project already on Vercel/Neon
+**Next.js App Router setup:**
 
-**Confidence:** HIGH for "Vercel Blob with AES-256" (confirmed via official docs). MEDIUM for "add client-side Web Crypto layer" (standard web security pattern, not Vercel-specific).
+```typescript
+// app/api/inngest/route.ts
+import { serve } from 'inngest/next';
+import { inngest } from '@/inngest/client';
+import { scorePhoto } from '@/inngest/functions/score-photo';
+
+export const { GET, POST, PUT } = serve({
+  client: inngest,
+  functions: [scorePhoto],
+});
+```
+
+**Confidence:** HIGH — Inngest v4.2.1 verified on npm (April 2026), TypeScript SDK v4 GA confirmed March 2026, Vercel Marketplace integration confirmed
 
 ```bash
-npm install @vercel/blob
+npm install inngest@4.2.1
 ```
 
 ---
 
-## AI / ML Integration
+### 4. Caching: Upstash Redis
 
-### AI Layer: Vercel AI SDK (`ai` package)
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| `@upstash/redis` | 1.37.0 | Serverless Redis for score caching and rate limiting | HTTP-based (no persistent connections), scale-to-zero, pay-per-request |
 
-**Recommendation:** Vercel AI SDK as the abstraction layer over AI providers. OpenAI GPT-4o as the primary model for vision + personalization. Do not build raw API calls to OpenAI directly.
+**Why Upstash Redis:**
+- **Connectionless** — uses HTTP/REST, not TCP. Perfect for Vercel serverless functions which can't maintain persistent connections
+- **Score caching** — Cache latest skin scores per user (`scores:{userId}:latest`) to avoid DB reads on every home screen load
+- **Rate limiting** — Prevent abuse of photo upload/scoring endpoint (1 photo per user per day max)
+- **Ephemeral data** — Store photo processing job status with TTL for real-time UI updates
+- **Scale to zero** — Pay per request, no idle charges. Early-stage cost control.
 
-**Why Vercel AI SDK:**
-- Provider-agnostic abstraction — swap OpenAI for Anthropic, Google Gemini, or local models without rewriting call sites
-- Streaming responses out of the box — important for the AI recommendation UX (progressive reveal)
-- `useChat` and `useCompletion` React hooks for streaming chat interfaces
-- `generateObject` for structured JSON output (quiz analysis → routine recommendation as typed schema)
-- Image input support — send photo + symptom log → get skin analysis output
-- First-class Next.js integration — works in Server Components, Route Handlers, and Server Actions
+**What to cache (and TTLs):**
+| Key Pattern | TTL | Purpose |
+|-------------|-----|---------|
+| `scores:{userId}:latest` | 24h | Latest skin scores for home screen |
+| `scores:{userId}:history` | 1h | Score history for trend chart |
+| `job:{photoId}:status` | 1h | Processing status for upload UI |
+| `ratelimit:photo:{userId}` | 24h | Upload rate limiting |
 
-**Primary Model: OpenAI GPT-4o**
-- Multimodal (text + image) — handles before/after photo analysis and routine personalization in one model
-- Strong reasoning for medical-adjacent content
-- Well-established content moderation for health contexts
-
-**Use pattern for Glowify:**
-1. Quiz completion → `generateObject` call → structured routine recommendation
-2. Symptom log + recent photos → `generateText` call → trend analysis and suggestions
-3. Photo upload → `generateObject` call → skin condition severity score (AI opt-in feature)
-
-**Confidence:** MEDIUM — Vercel AI SDK confirmed as a Vercel product; specific version and current feature set not verified this session (WebFetch blocked for sdk.vercel.ai). Recommend checking https://sdk.vercel.ai/docs for current version before starting Phase 1.
+**Confidence:** HIGH — @upstash/redis 1.37.0 verified on npm (March 2026)
 
 ```bash
-npm install ai @ai-sdk/openai
+npm install @upstash/redis@1.37.0 @upstash/ratelimit
 ```
 
 ---
 
-## Analytics
+### 5. Photo Storage: Vercel Blob (keep existing)
 
-### Analytics: PostHog
+**Recommendation:** Continue using Vercel Blob. Do NOT switch to Cloudflare R2.
 
-**Recommendation:** PostHog (cloud-hosted). Not Google Analytics 4. Not Mixpanel. Not Amplitude.
+| Criterion | Vercel Blob | Cloudflare R2 |
+|-----------|-------------|---------------|
+| **Egress cost** | Included in Pro plan (100GB/mo) | Free (R2's biggest advantage) |
+| **Integration** | Native Vercel, env vars auto-injected | Requires S3-compatible SDK, manual config |
+| **Signed URLs** | Built-in `getDownloadUrl()` | S3 presigned URLs (more setup) |
+| **Encryption at rest** | AES-256 (verified) | AES-256 |
+| **Current usage** | Already in v1.0 stack | Would require migration |
 
-**Why PostHog:**
-- Privacy-first — GDPR compliant, cookieless option, data can be self-hosted if required later
-- Captures: pageviews, custom events, funnel analysis, session recording, feature flags, A/B tests — all in one SDK
-- Specifically tracks what Glowify needs: quiz_started, quiz_completed, routine_viewed, tracking_entry_logged, ai_optin_clicked, affiliate_link_clicked, photo_uploaded
-- Funnel analysis built-in — directly answers "what % of users complete the quiz → view routine → log first entry?"
-- Free tier: 1M events/month — sufficient for early growth
-- Next.js integration is a single `PostHogProvider` wrapper + `posthog.capture()` calls
+**Why stay with Vercel Blob:**
+- Already validated in v1.0 — no migration cost
+- Photo scoring pipeline needs signed URLs to pass to Modal — Vercel Blob's `getDownloadUrl()` handles this natively
+- Egress concern is premature — at 1000 weekly active users uploading 1 photo/week (~2MB each), monthly egress is ~8GB, well within Vercel Pro limits
+- R2 wins on egress at scale (100K+ users), but that's a future optimization, not a v2.0 concern
 
-**Why not Google Analytics 4:**
-- GA4 requires cookie consent banners for EU users — adds friction and legal complexity for a health app targeting sensitive populations
-- GA4 is session-based, not user-action-based — poor fit for engagement tracking in a single-page PWA
+**New usage pattern for ML pipeline:**
+```typescript
+// Upload photo with metadata
+const blob = await put(`photos/${userId}/${photoId}.jpg`, photoFile, {
+  access: 'private',
+  addRandomSuffix: false, // We control the path
+  contentType: 'image/jpeg',
+});
 
-**Confidence:** MEDIUM — PostHog is well-established; pricing and free tier limits based on training data. Verify current limits at posthog.com/pricing.
+// Generate time-limited URL for Modal to download
+const downloadUrl = await getDownloadUrl(blob.url);
 
-```bash
-npm install posthog-js posthog-node
+// Emit event for Inngest
+await inngest.send({
+  name: 'photo/uploaded',
+  data: { photoId, userId, blobUrl: blob.url, landmarks },
+});
+```
+
+**Confidence:** HIGH — Already validated in v1.0, no change needed
+
+---
+
+### 6. Camera Capture: Native getUserMedia API
+
+| Technology | Version | Purpose | Why |
+|------------|---------|---------|-----|
+| `navigator.mediaDevices.getUserMedia` | Web API | Camera access for guided photo capture | Native browser API, no library needed |
+
+**Do NOT install a camera library.** Libraries like `react-webcam` or `react-html5-camera-photo` add unnecessary abstraction over a simple API. The guided photo capture requires custom UI (face overlay, alignment guides, lighting check) that no library provides out of the box.
+
+**Implementation pattern:**
+
+```typescript
+// hooks/use-camera.ts
+'use client';
+export function useCamera() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+
+  const startCamera = async () => {
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: 'user', // Front camera
+        width: { ideal: 1920 },
+        height: { ideal: 1080 },
+        // Request highest quality for skin analysis
+      },
+      audio: false,
+    });
+    if (videoRef.current) {
+      videoRef.current.srcObject = stream;
+    }
+  };
+
+  const captureFrame = (): Blob | null => {
+    // Draw video frame to canvas, export as JPEG
+    const canvas = canvasRef.current;
+    const video = videoRef.current;
+    if (!canvas || !video) return null;
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    const ctx = canvas.getContext('2d')!;
+    ctx.drawImage(video, 0, 0);
+    return new Promise(resolve =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.95)
+    );
+  };
+
+  return { videoRef, canvasRef, startCamera, captureFrame };
+}
+```
+
+**Guided capture flow:**
+1. Open camera with `getUserMedia` (front-facing)
+2. Run MediaPipe Face Landmarker on video frames at ~15 FPS
+3. Draw face mesh overlay on canvas layer
+4. Check alignment (face centered, correct distance, good lighting via luminance histogram)
+5. Auto-capture when all conditions met for 1 second, OR manual capture button
+6. Preview captured image, allow retake
+7. Upload to Vercel Blob, emit Inngest event
+
+**PWA considerations:**
+- iOS Safari requires user gesture to start camera (tap "Take Photo" button)
+- HTTPS required (already satisfied on Vercel)
+- Camera permission persists per-origin once granted
+- Stream MUST be stopped on component unmount (`stream.getTracks().forEach(t => t.stop())`)
+
+**Confidence:** HIGH — Web standard API, well-documented on MDN
+
+---
+
+### 7. Python ML Dependencies (Modal Container)
+
+These run inside the Modal container, NOT in the Next.js app.
+
+| Library | Version | Purpose | Why |
+|---------|---------|---------|-----|
+| `opencv-python-headless` | 4.10.0 | Image processing, color space conversion, histogram calculation | Industry standard, headless variant (no GUI deps) for server use |
+| `numpy` | 2.1.0 | Array operations for pixel analysis | Required by OpenCV, used for histogram math |
+| `scikit-image` | 0.24.0 | Texture analysis (GLCM for smoothness scoring) | Provides `greycomatrix`/`greycoprops` for texture features |
+| `Pillow` | 11.0.0 | Image decoding, format conversion | Lightweight image I/O, complements OpenCV |
+
+**Scoring approach (histogram-based, no deep learning for MVP):**
+
+1. **Color space:** Convert face zone crops to CIELAB color space
+   - L channel: luminance (radiance scoring)
+   - a channel: green-red axis (redness scoring)
+   - b channel: blue-yellow axis (skin tone normalization)
+
+2. **Fitzpatrick calibration:**
+   - User's Fitzpatrick type (I-VI) sets baseline expectations for L/a/b distributions
+   - Scores are relative to the user's own baseline (weekly delta), not absolute values
+   - This avoids the bias trap of scoring darker skin as "less clear"
+
+3. **Four primary scores:**
+   | Score | Method | Color Space / Feature |
+   |-------|--------|----------------------|
+   | Clarity | Inverse of a-channel variance in problem zones | CIELAB a* channel |
+   | Redness | a-channel mean in cheek/nose zones, normalized by Fitzpatrick baseline | CIELAB a* channel |
+   | Smoothness | GLCM texture homogeneity from L channel | Grayscale texture |
+   | Radiance | L-channel histogram distribution (peak position + spread) | CIELAB L* channel |
+
+4. **Glow Score:** Weighted average of 4 primary scores (clarity: 0.3, redness: 0.25, smoothness: 0.25, radiance: 0.2)
+
+**Why no GPU for MVP:**
+- Histogram analysis is pure numpy/OpenCV math — CPU-bound, not GPU-bound
+- A single photo scores in <2 seconds on 2-core CPU Modal function
+- GPU reserved for future SegFormer-based semantic segmentation (acne detection, fine lines)
+- Cost: ~$0.03/hr CPU vs ~$0.59/hr T4 GPU — 20x cheaper for identical output
+
+**Confidence:** MEDIUM — OpenCV/scikit-image versions based on latest PyPI releases. Scoring methodology is custom design, not a verified published approach. The histogram-based scoring is a reasonable MVP but will need calibration against real user photos.
+
+---
+
+## Alternatives Considered
+
+| Category | Recommended | Alternative | Why Not |
+|----------|-------------|-------------|---------|
+| GPU Inference | Modal | Replicate | Replicate is model-hosting, not custom code hosting. Cog framework adds friction. Cloudflare acquisition adds vendor risk. 4x worse cold starts. |
+| GPU Inference | Modal | RunPod Serverless | Cheaper raw GPU rates but worse DX — requires Docker image management. Modal's decorator model is simpler for a small team. |
+| Job Queue | Inngest | Trigger.dev | 50x fewer free runs (1K vs 50K). No step-level retry. Requires separate worker process. |
+| Job Queue | Inngest | Vercel Cron | Cron is polling-based, not event-driven. Can't trigger on photo upload. Limited to scheduled tasks. |
+| Job Queue | Inngest | BullMQ + Redis | Requires running a worker process. Not serverless. Defeats the purpose of Vercel's architecture. |
+| Caching | Upstash Redis | Vercel KV | Vercel KV is powered by Upstash under the hood but with markup pricing. Go direct for better rates. |
+| Face Detection | MediaPipe Tasks Vision | TensorFlow.js Face Mesh | TF.js bundle is ~3x larger. MediaPipe is Google's recommended replacement. Better mobile performance. |
+| Face Detection | MediaPipe Tasks Vision | face-api.js | Unmaintained since 2020. Uses older TF.js backend. |
+| Camera | Native getUserMedia | react-webcam | Unnecessary abstraction. Guided capture needs custom overlay logic that react-webcam doesn't help with. |
+| Photo Storage | Vercel Blob (keep) | Cloudflare R2 | Migration cost, added complexity. R2's egress advantage irrelevant at current scale. |
+
+---
+
+## What NOT to Add (Avoid Duplication)
+
+| Technology | Why Skip |
+|------------|----------|
+| Vercel AI SDK / OpenAI GPT-4o | Already in v1.0 stack. Skin scoring uses custom histogram analysis, not LLM vision. Keep AI SDK for future recommendation engine, not scoring. |
+| TensorFlow.js | MediaPipe Tasks Vision handles in-browser inference. Don't add a second ML runtime. |
+| Additional state management | Zustand + TanStack Query (existing) handles score caching on client. Don't add another layer. |
+| WebSocket library | Inngest job status can be polled via TanStack Query. Real-time updates are not critical for weekly photo scoring (not a chat app). |
+| Sharp (Node.js image processing) | Image processing happens in Modal (Python/OpenCV), not in Next.js. Sharp would duplicate functionality. |
+| AWS S3 SDK | Vercel Blob abstracts this. Don't add `@aws-sdk/client-s3`. |
+
+---
+
+## Integration Architecture
+
+```
+User's Browser                    Vercel (Next.js)                External Services
++-------------------+            +-------------------+           +------------------+
+|                   |            |                   |           |                  |
+| Camera (getUserMedia)          | Server Action:    |           | Modal (Python):  |
+|   |               |            |   Upload photo    |           |   score_skin()   |
+|   v               |  upload    |   to Vercel Blob  |  HTTP     |   - OpenCV       |
+| MediaPipe WASM    | --------> |   |               | -------> |   - LAB histograms|
+|   Face Landmarker |            |   v               |           |   - GLCM texture |
+|   (landmarks)     |            | Inngest event:    |           |                  |
+|   |               |            |   photo/uploaded   |           +------------------+
+|   v               |            |   |               |
+| Auto-capture      |            |   v               |           +------------------+
+|   + overlay UI    |            | Inngest function: |           |                  |
+|                   |  poll      |   1. Signed URL   |           | Upstash Redis:   |
+| TanStack Query    | <-------- |   2. Call Modal   | -------> |   Score cache    |
+|   (score display) |            |   3. Save to Neon |           |   Rate limiting  |
+|                   |            |   4. Cache Redis  |           |                  |
++-------------------+            +-------------------+           +------------------+
+                                         |
+                                         v
+                                 +-------------------+
+                                 | Neon PostgreSQL:  |
+                                 |   skin_scores     |
+                                 |   photos          |
+                                 |   users           |
+                                 +-------------------+
 ```
 
 ---
 
-## PWA Tooling
-
-### Service Worker: Serwist (not next-pwa, not vanilla Workbox)
-
-**Recommendation:** Serwist (`@serwist/next`). Not `next-pwa` (unmaintained). Not manually configuring Workbox.
-
-**Why Serwist:**
-- `next-pwa` has not seen meaningful updates since 2022 and is not compatible with Next.js App Router
-- Serwist is the community-maintained spiritual successor to next-pwa, built on Workbox v7
-- Provides a typed Next.js plugin + service worker utilities
-- Handles: precaching of Next.js static assets, runtime caching strategies, background sync for offline tracking entry submission
-
-**Web App Manifest:**
-Configure in `public/manifest.json` with:
-- `display: "standalone"` — true PWA install experience
-- `start_url: "/"` — loads directly into the app
-- Icons at 192x192 and 512x512 (maskable variants for Android adaptive icons)
-- `theme_color` matching brand
-- `background_color` for splash screen
-
-**Offline strategy for Glowify:**
-- Cache-first for static assets (JS, CSS, fonts, images)
-- Network-first with cache fallback for API routes (routine data, tracking history)
-- Background sync for symptom tracking entries created offline — sync when connection restores
-
-**Confidence:** MEDIUM — `next-pwa` deprecation is well-known in the ecosystem. Serwist existence confirmed from training data (emerged 2023-2024). Verify current Serwist version and Next.js 16 compatibility at serwist.pages.dev before adopting.
+## Installation Reference (NEW packages only)
 
 ```bash
-npm install @serwist/next serwist
+# In-browser face detection
+npm install @mediapipe/tasks-vision@0.10.34
+
+# Job queue
+npm install inngest@4.2.1
+
+# Caching
+npm install @upstash/redis@1.37.0 @upstash/ratelimit
+
+# Python ML service (install in Modal container, not Next.js)
+# These are pip dependencies defined in Modal image config:
+# opencv-python-headless==4.10.0.84
+# numpy==2.1.0
+# scikit-image==0.24.0
+# Pillow==11.0.0
+
+# Modal CLI (dev dependency for deployment)
+pip install modal==1.4.1
 ```
+
+**NOT installing:**
+- No camera library (use native getUserMedia)
+- No Vercel Blob (already installed)
+- No Vercel AI SDK changes (already installed, not used for scoring)
+- No additional state management
 
 ---
 
-## Testing
+## Environment Variables (NEW)
 
-### Unit + Integration: Vitest
+```env
+# Inngest
+INNGEST_EVENT_KEY=       # From Inngest Cloud dashboard
+INNGEST_SIGNING_KEY=     # For webhook verification
 
-**Recommendation:** Vitest. Not Jest. Not Mocha.
+# Upstash Redis
+UPSTASH_REDIS_REST_URL=  # From Upstash console
+UPSTASH_REDIS_REST_TOKEN= # From Upstash console
 
-**Why Vitest over Jest:**
-- Native ESM support — no transform configuration needed for modern imports
-- Turbopack-compatible (Jest can have friction with the Turbopack build pipeline)
-- Drop-in Jest API replacement — no new assertion syntax to learn
-- Dramatically faster than Jest for large test suites (runs in parallel with Vite's esbuild)
-- Next.js official docs list Vitest as a recommended testing option (confirmed via nextjs.org/docs/llms.txt)
-
-**What to test with Vitest:**
-- Zod schema validation logic (quiz schemas, tracking entry schemas)
-- Trigger correlation utility functions
-- Server Action logic (with mocked DB)
-- shadcn/ui component rendering via `@testing-library/react`
-
-```bash
-npm install -D vitest @vitejs/plugin-react @testing-library/react @testing-library/user-event jsdom
+# Modal
+MODAL_SCORING_URL=       # Modal web endpoint URL after `modal deploy`
+MODAL_SECRET=            # Shared secret for request auth
 ```
-
----
-
-### End-to-End: Playwright
-
-**Recommendation:** Playwright. Not Cypress. Not Selenium.
-
-**Why Playwright over Cypress:**
-- Tests on real browser engines (Chromium, Firefox, WebKit) — critical for PWA install behavior testing
-- Mobile viewport emulation built-in — test the mobile-first PWA experience
-- Device emulation + touch events — test camera capture flow on mobile
-- Next.js official docs list Playwright as a recommended E2E option (confirmed via nextjs.org/docs/llms.txt)
-- Parallel test execution across browsers
-
-**Key E2E test scenarios for Glowify:**
-- Quiz completion → routine display flow
-- Symptom entry → graph update
-- Photo capture → vault display
-- PWA install prompt trigger
-- Offline mode: entry created → synced when back online
-
-```bash
-npm install -D @playwright/test
-npx playwright install
-```
-
----
-
-## What NOT to Use (and Why)
-
-| Technology | Category | Why Not |
-|---|---|---|
-| Create React App | Framework | Dead. Unmaintained since 2023. |
-| Vite SPA (React) | Framework | No SSR/Server Actions — requires separate backend server. More infra for equivalent result. |
-| Remix | Framework | Good alternative, but smaller ecosystem. Next.js 16's Server Actions close the gap; Remix's main advantage (progressive enhancement) is less relevant for a PWA with auth. |
-| Vercel Postgres | Database | SUNSET December 2024. Migrated to Neon. Do not use. |
-| Supabase | Backend-as-a-service | Tempting as an all-in-one, but creates tight vendor coupling. Swapping DB, auth, or storage independently becomes hard. Also: Supabase auth stores data in Supabase, not your DB — complicates GDPR deletion. |
-| PlanetScale | Database | Deprecated free tier (May 2024). MySQL dialect limits SQL expressiveness for complex correlation queries. |
-| Prisma | ORM | Connection pooler required for serverless deployment (Prisma Accelerate, extra cost + complexity). Much larger bundle than Drizzle. |
-| NextAuth v4 | Auth | Superseded by Auth.js v5. Do not start a new project on v4. |
-| Clerk | Auth | Per-MAU pricing becomes significant as retention grows. Data stored on Clerk servers — complicates data deletion requirements. |
-| next-pwa | PWA | Unmaintained, incompatible with Next.js App Router. |
-| Redux Toolkit | State | Significant boilerplate for the problem size. Zustand + TanStack Query covers all state needs with less complexity. |
-| Chakra UI / MUI | Components | Runtime style injection (v2/v5) adds JS overhead. shadcn/ui's static Tailwind approach is faster and more customizable. |
-| Google Analytics 4 | Analytics | Requires cookie consent for EU users; session-based model is poor fit for PWA engagement tracking. |
-| Raw OpenAI fetch calls | AI | Creates provider lock-in. Vercel AI SDK provides abstraction for free. |
-| TensorFlow.js | AI | Unnecessary complexity — cloud API inference via GPT-4o is more capable and requires no model training infrastructure. |
-| SQLite | Database | Cannot handle concurrent writes from Vercel Functions (multiple function instances = connection contention). PostgreSQL is the correct choice for serverless environments. |
 
 ---
 
 ## Confidence Summary
 
-| Area | Confidence | Basis | Gaps / Verify Before Use |
-|---|---|---|---|
-| Next.js 16.2, App Router, Server Actions | HIGH | Official nextjs.org/blog confirmed version, features | None |
-| Tailwind CSS v4.0 | HIGH | Official tailwindcss.com/blog confirmed release date, features | None |
-| Vercel Postgres sunset → Neon | HIGH | Official vercel.com/docs/postgres confirmed | None |
-| Vercel Blob (AES-256, private mode) | HIGH | Official vercel.com/docs/vercel-blob/security confirmed | Client-side Web Crypto layer is a pattern recommendation, not Vercel-specific |
-| Neon as PostgreSQL host | HIGH | Confirmed as official Vercel Marketplace replacement for Vercel Postgres | Verify current pricing tier limits |
-| shadcn/ui + Recharts charts | MEDIUM | Ecosystem knowledge; chart components confirmed to exist at ui.shadcn.com | Confirm chart component API matches Recharts v2 expectations |
-| Zustand + TanStack Query v5 | MEDIUM | Strong ecosystem consensus; no direct version verification this session | Verify current versions on npm |
-| Drizzle ORM | MEDIUM | Ecosystem trends 2024-2025; Neon integration well-documented | Verify current version; confirm serverless connection handling still superior to Prisma |
-| Better Auth | MEDIUM | Training data (emerged 2024); not verified via official docs this session | VERIFY stability and current version at better-auth.com before adopting — this is a newer library |
-| Vercel AI SDK + GPT-4o | MEDIUM | Vercel AI SDK confirmed as Vercel product; specific version not verified | Check sdk.vercel.ai for current version and image analysis capabilities |
-| Serwist (@serwist/next) | MEDIUM | next-pwa deprecation well-known; Serwist as successor confirmed in training data | Verify Next.js 16 compatibility at serwist.pages.dev |
-| PostHog | MEDIUM | Well-established analytics tool; pricing tier based on training data | Verify current free tier limits at posthog.com/pricing |
-| Vitest + Playwright | MEDIUM | Both confirmed in Next.js official docs sitemap as recommended options | Verify current versions on npm |
-| React Hook Form + Zod | MEDIUM | Industry standard pairing; widely documented | Verify current versions on npm |
-
----
-
-## Installation Reference
-
-```bash
-# Create project
-npx create-next-app@latest glowify --typescript --tailwind --app
-
-# UI
-npm install tailwindcss @tailwindcss/postcss
-npx shadcn@latest init
-
-# State
-npm install zustand @tanstack/react-query @tanstack/react-query-devtools
-
-# Forms + Validation
-npm install react-hook-form zod @hookform/resolvers
-
-# Database
-npm install drizzle-orm @neondatabase/serverless
-npm install -D drizzle-kit
-
-# Auth
-npm install better-auth
-
-# Storage
-npm install @vercel/blob
-
-# AI
-npm install ai @ai-sdk/openai
-
-# Analytics
-npm install posthog-js posthog-node
-
-# PWA
-npm install @serwist/next serwist
-
-# Testing
-npm install -D vitest @vitejs/plugin-react @testing-library/react @testing-library/user-event jsdom
-npm install -D @playwright/test
-npx playwright install
-```
+| Area | Confidence | Basis | Gaps |
+|------|------------|-------|------|
+| MediaPipe Tasks Vision 0.10.34 | HIGH | npm verified April 2026, Google official | Test WASM loading in Next.js 16 Turbopack specifically |
+| Modal 1.4.1 (Python SDK) | HIGH | PyPI verified March 2026, pricing/cold-start docs verified | Test CPU-only scoring latency with real photos |
+| Modal vs Replicate comparison | HIGH | Multiple 2026 sources agree, Cloudflare acquisition confirmed | Monitor Replicate post-acquisition for any improvements |
+| Inngest 4.2.1 | HIGH | npm verified April 2026, v4 GA March 2026, Vercel Marketplace confirmed | None |
+| Inngest vs Trigger.dev comparison | HIGH | Multiple 2026 sources, pricing verified | Trigger.dev v4 is catching up — re-evaluate if Inngest pricing changes |
+| Upstash Redis 1.37.0 | HIGH | npm verified March 2026 | None |
+| Vercel Blob (keep) | HIGH | Already validated in v1.0 | Test signed URL expiry behavior for Modal access |
+| getUserMedia camera pattern | HIGH | Web standard, MDN documented | Test iOS Safari PWA camera behavior specifically |
+| Histogram scoring methodology | MEDIUM | Sound computer vision approach, but custom design | Needs calibration with real Fitzpatrick I-III photos before launch |
+| Python dependency versions | MEDIUM | Based on latest PyPI releases | Pin exact versions in Modal image config |
 
 ---
 
 ## Sources
 
 | Claim | Source | Confidence |
-|---|---|---|
-| Next.js 16.2 current version, features | https://nextjs.org/blog (WebFetch verified) | HIGH |
-| Tailwind CSS v4.0 released Jan 22 2025, CSS-first | https://tailwindcss.com/blog/tailwindcss-v4 (WebFetch verified) | HIGH |
-| Vercel Postgres sunset Dec 2024, replaced by Neon | https://vercel.com/docs/postgres (WebFetch verified) | HIGH |
-| Vercel Blob AES-256 at rest, private storage mode | https://vercel.com/docs/vercel-blob/security (WebFetch verified) | HIGH |
-| Vercel Blob backed by AWS S3, 11 nines durability | https://vercel.com/docs/vercel-blob (WebFetch verified) | HIGH |
-| Vercel TLS 1.2/1.3, forward secrecy ciphers | https://vercel.com/docs/cdn-security/encryption (WebFetch verified) | HIGH |
-| Next.js officially recommends Vitest and Playwright | https://nextjs.org/docs/llms.txt (WebFetch verified) | HIGH |
-| All other library recommendations | Training data, ecosystem consensus | MEDIUM |
+|-------|--------|------------|
+| @mediapipe/tasks-vision 0.10.34 latest | https://www.npmjs.com/package/@mediapipe/tasks-vision | HIGH |
+| Modal SDK 1.4.1, cold starts 2-4s | https://modal.com/docs/guide/cold-start, https://pypi.org/project/modal/ | HIGH |
+| Modal T4 $0.59/hr, scale-to-zero | https://modal.com/pricing | HIGH |
+| Replicate cold starts 8-15s, cog framework | https://markaicode.com/serverless-gpu-modal-vs-replicate/ | MEDIUM |
+| Cloudflare acquired Replicate | https://www.index.dev/skill-vs-skill/ai-replicate-vs-modal-vs-runpod | MEDIUM |
+| Inngest 4.2.1, v4 GA March 2026 | https://www.npmjs.com/package/inngest, https://www.inngest.com/changelog/2026-03-17-typescript-sdk-v4-ga | HIGH |
+| Inngest 50K free runs, step-level retry | https://www.inngest.com/docs | HIGH |
+| Trigger.dev 1K free runs, v4.4.4 | https://www.npmjs.com/package/trigger.dev | HIGH |
+| @upstash/redis 1.37.0 | https://www.npmjs.com/package/@upstash/redis | HIGH |
+| Vercel Blob vs R2 egress comparison | https://www.wmtips.com/technologies/compare/cloudflare-r2-vs-vercel-blob/ | MEDIUM |
+| getUserMedia PWA camera access | https://developer.mozilla.org/en-US/docs/Web/API/Media_Capture_and_Streams_API/Taking_still_photos | HIGH |
+| CIELAB color space for skin analysis | https://learnopencv.com/color-spaces-in-opencv-cpp-python/ | MEDIUM |

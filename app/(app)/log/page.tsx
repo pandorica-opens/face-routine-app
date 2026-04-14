@@ -1,17 +1,69 @@
-import { PenLine } from 'lucide-react';
+import { headers } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { auth } from '@/lib/auth';
+import { db } from '@/lib/db';
+import { profile, routine, routineStep } from '@/lib/schema';
+import { eq, and, inArray } from 'drizzle-orm';
+import { LogPageClient } from '@/components/log/log-page-client';
+import { NotificationPermissionPrompt } from '@/components/log/notification-permission-prompt';
+import { NotificationCadencePicker } from '@/components/log/notification-cadence-picker';
 
-export default function LogPage() {
+export default async function LogPage() {
+  // Auth check — redirect unauthenticated users (T-04-04)
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session?.user) {
+    redirect('/auth/sign-in');
+  }
+
+  const userId = session.user.id;
+
+  // Fetch user's profile to get conditionTags and notificationCadence
+  const userProfile = await db
+    .select({
+      conditionTags: profile.conditionTags,
+      notificationCadence: profile.notificationCadence,
+    })
+    .from(profile)
+    .where(eq(profile.userId, userId))
+    .limit(1)
+    .then((rows) => rows[0] ?? null);
+
+  // Null-guard: conditionTags may be null if quiz not completed
+  const conditionTags: string[] = userProfile?.conditionTags ?? [];
+  const notificationCadence = userProfile?.notificationCadence ?? 'daily';
+
+  // Fetch user's active/paused routine steps for the product trigger selector (T-04-06)
+  // Only fetch steps from the user's own active routine
+  const activeRoutineSteps = await db
+    .select({
+      id: routineStep.id,
+      productCategory: routineStep.productCategory,
+      productName: routineStep.productName,
+      status: routineStep.status,
+    })
+    .from(routineStep)
+    .innerJoin(routine, eq(routine.id, routineStep.routineId))
+    .where(
+      and(
+        eq(routine.userId, userId),
+        eq(routine.active, true),
+        inArray(routineStep.status, ['active', 'paused'])
+      )
+    );
+
   return (
-    <div className="flex flex-col items-center justify-center min-h-[calc(100svh-128px)] px-6 text-center gap-4">
-      <PenLine size={64} className="text-muted-foreground" />
-      <h1 className="text-xl font-semibold">Track your skin daily</h1>
-      <p className="text-base text-muted-foreground max-w-[280px]">
-        Once your routine is set up, you can log how your skin feels each day.
-      </p>
-      <p className="text-sm text-muted-foreground">
-        Set up your routine first →{' '}
-        <a href="/" className="text-primary underline-offset-4 hover:underline">Home</a>
-      </p>
-    </div>
+    <main className="w-full max-w-lg mx-auto">
+      {/* Shows only when push permission not yet granted — explicit user action only (D-15) */}
+      <NotificationPermissionPrompt />
+
+      <LogPageClient
+        userId={userId}
+        conditions={conditionTags}
+        routineSteps={activeRoutineSteps}
+      />
+
+      {/* Shows only when push permission is granted — allows cadence preference update */}
+      <NotificationCadencePicker currentCadence={notificationCadence} />
+    </main>
   );
 }
