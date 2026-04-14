@@ -16,16 +16,27 @@ export { isEligibleForNotification };
  */
 export async function POST(request: NextRequest) {
   // Cron secret guard (T-04-13) — only Vercel cron can trigger this
+  const cronSecret = process.env.CRON_SECRET;
+  if (!cronSecret) {
+    console.error('[push/send] CRON_SECRET env var is not set');
+    return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
+  }
   const authHeader = request.headers.get('authorization');
-  if (authHeader !== `Bearer ${process.env.CRON_SECRET}`) {
+  if (authHeader !== `Bearer ${cronSecret}`) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
   }
 
   // Configure VAPID — VAPID_PRIVATE_KEY is server-only, never exposed to client (T-04-14)
+  const vapidPublicKey = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const vapidPrivateKey = process.env.VAPID_PRIVATE_KEY;
+  if (!vapidPublicKey || !vapidPrivateKey) {
+    console.error('[push/send] VAPID keys are not set');
+    return NextResponse.json({ error: 'Server misconfigured' }, { status: 500 });
+  }
   webpush.setVapidDetails(
     'mailto:hello@glowify.app',
-    process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY!,
-    process.env.VAPID_PRIVATE_KEY!
+    vapidPublicKey,
+    vapidPrivateKey
   );
 
   // Query all users with push subscriptions where cadence is not 'off'

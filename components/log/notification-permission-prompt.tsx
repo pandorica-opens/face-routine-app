@@ -68,7 +68,7 @@ export function NotificationPermissionPrompt() {
 
         const subJson = subscription.toJSON();
 
-        await fetch('/api/push/subscribe', {
+        const res = await fetch('/api/push/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -80,6 +80,12 @@ export function NotificationPermissionPrompt() {
             expirationTime: subscription.expirationTime,
           }),
         });
+
+        if (!res.ok) {
+          console.error('[NotificationPermissionPrompt] subscribe failed:', res.status);
+          toast.error('Could not enable reminders. Please try again later.');
+          return;
+        }
 
         toast.success('Reminders enabled');
       }
