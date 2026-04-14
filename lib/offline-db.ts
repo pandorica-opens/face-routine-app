@@ -28,11 +28,25 @@ interface OfflineQuizAnswers {
   completedAt: number; // Date.now()
 }
 
+/**
+ * Phase 4 offline scope: pending sync outbox for symptom and trigger logs.
+ * Entries are written offline and flushed to the server when network is available.
+ */
+export interface PendingSyncLog {
+  id: string;                    // crypto.randomUUID() — matches server symptomLog.id / triggerLog.id
+  type: 'symptom' | 'trigger';
+  userId: string;
+  payload: Record<string, unknown>;
+  synced: boolean;               // false = pending sync, true = confirmed synced
+  createdAt: number;             // Date.now()
+}
+
 // ── Database ──────────────────────────────────────────────────────
 
 class GlowifyDB extends Dexie {
   routines!: EntityTable<OfflineRoutine, 'id'>;
   quizAnswers!: EntityTable<OfflineQuizAnswers, 'userId'>;
+  pendingSyncLogs!: EntityTable<PendingSyncLog, 'id'>;
 
   constructor() {
     super('glowify');
@@ -54,6 +68,17 @@ class GlowifyDB extends Dexie {
     this.version(2).stores({
       routines: 'id, userId, fetchedAt',
       quizAnswers: 'userId, completedAt',
+    });
+
+    /**
+     * Version 3: Phase 4 — symptom/trigger log sync outbox (LOG-09)
+     * All existing stores must be redeclared. pendingSyncLogs enables offline logging.
+     * IMPORTANT: Never modify v1 or v2 blocks. Only add new versions.
+     */
+    this.version(3).stores({
+      routines: 'id, userId, fetchedAt',
+      quizAnswers: 'userId, completedAt',
+      pendingSyncLogs: 'id, userId, synced, createdAt',
     });
   }
 }

@@ -52,4 +52,23 @@ export const analytics = {
   // ── Routine view stub (Phase 2 will emit) ─────────────────────────
   routineViewed: () =>
     capture('routine_viewed'),
+
+  // ── Log events (Phase 4) ──────────────────────────────────────────
+  // PRIV-01: No health data (severity scores, conditions, trigger values) sent to analytics.
+  logSubmitted: (properties: {
+    symptom_count: number;
+    trigger_count: number;
+    has_notes: boolean;
+    is_backfill: boolean;
+  }) => capture('log_submitted', properties),
+
+  logEdited: (properties: { log_date: string }) =>
+    capture('log_edited', properties),
+
+  logDeleted: (properties: { log_date: string }) =>
+    capture('log_deleted', properties),
+
+  // ANA-08: Push notification opt-out tracking
+  pushNotificationOptedOut: () =>
+    capture('push_notification_opted_out'),
 } as const;
